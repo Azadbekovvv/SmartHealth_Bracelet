@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 
 export const API_URL =
+  process.env.EXPO_PUBLIC_API_URL ||
   'https://smarthealth-bracelet.onrender.com';
 
 const TOKEN_KEY = 'smarthealth_access_token';

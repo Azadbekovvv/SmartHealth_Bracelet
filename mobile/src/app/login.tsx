@@ -12,9 +12,9 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { saveToken } from '../session';
+import { API_URL, saveToken } from '../session';
 
-const API_URL = 'https://smarthealth-bracelet.onrender.com';
+
 
 type Profile = {
     id: number;
@@ -230,6 +230,13 @@ export default function LoginScreen() {
                                     </Text>
                                 </Pressable>
 
+                                <Link
+                                    href="/forgot-password"
+                                    style={styles.forgotLink}
+                                >
+                                    Забыли пароль?
+                                </Link>
+
                                 {error ? (
                                     <Text
                                         accessibilityRole="alert"
@@ -341,6 +348,14 @@ const styles = StyleSheet.create({
         color: '#087F70',
         fontWeight: '600',
         fontSize: 13,
+    },
+    forgotLink: {
+        color: '#087F70',
+        fontWeight: '600',
+        fontSize: 13,
+        textAlign: 'right',
+        paddingVertical: 10,
+        marginBottom: 8,
     },
     registerLink: {
         color: '#087F70',

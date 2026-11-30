@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
+import { Pedometer } from 'expo-sensors';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Platform,
   Pressable,
   ScrollView,
@@ -852,14 +854,24 @@ function parseStepGoal(value: string): number | null {
 
 function DailySteps({ userId }: { userId: number }) {
   const storageKey = `smarthealth_step_goal_${userId}`;
+  const isIOS = Platform.OS === 'ios';
+  const isWeb = Platform.OS === 'web';
+
   const [goal, setGoal] = useState(DEFAULT_STEP_GOAL);
   const [draft, setDraft] = useState(String(DEFAULT_STEP_GOAL));
   const [feedback, setFeedback] = useState('');
   const [demo, setDemo] = useState(false);
-  const progress = Math.floor((DEMO_STEPS / goal) * 100);
+  const [phoneSteps, setPhoneSteps] = useState<number | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+  const [motionError, setMotionError] = useState('');
+
+  const steps = isIOS ? phoneSteps : demo ? DEMO_STEPS : null;
+  const progress = steps === null ? null : Math.floor((steps / goal) * 100);
 
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (!isWeb) return;
+
     try {
       const saved = parseStepGoal(localStorage.getItem(storageKey) ?? '');
       if (saved !== null) {
@@ -867,9 +879,88 @@ function DailySteps({ userId }: { userId: number }) {
         setDraft(String(saved));
       }
     } catch {
-      // Continue with the default if browser storage is unavailable.
+      // Оставляем стандартную цель, если хранилище недоступно.
     }
-  }, [storageKey]);
+  }, [isWeb, storageKey]);
+
+  useEffect(() => {
+    if (!isIOS || requesting) return;
+
+    let active = true;
+    let busy = false;
+
+    async function refreshSteps() {
+      if (
+        busy ||
+        AppState.currentState === 'background' ||
+        AppState.currentState === 'inactive'
+      ) {
+        return;
+      }
+
+      busy = true;
+      try {
+        const permission = await Pedometer.getPermissionsAsync();
+        if (!active) return;
+
+        setConnected(permission.granted);
+        if (!permission.granted) {
+          setPhoneSteps(null);
+          return;
+        }
+
+        const now = new Date();
+        const midnight = new Date(now);
+        midnight.setHours(0, 0, 0, 0);
+
+        const result = await Pedometer.getStepCountAsync(midnight, now);
+        if (active) {
+          setPhoneSteps(result.steps);
+          setMotionError('');
+        }
+      } catch {
+        if (active) {
+          setPhoneSteps(null);
+          setMotionError('Не удалось получить шаги с iPhone.');
+        }
+      } finally {
+        busy = false;
+      }
+    }
+
+    void refreshSteps();
+    const timer = setInterval(() => void refreshSteps(), 10_000);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshSteps();
+    });
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [isIOS, requesting]);
+
+  async function connectPedometer() {
+    setRequesting(true);
+    setMotionError('');
+
+    try {
+      if (!(await Pedometer.isAvailableAsync())) {
+        setMotionError('Шагомер недоступен на этом устройстве.');
+        return;
+      }
+
+      const permission = await Pedometer.requestPermissionsAsync();
+      if (!permission.granted) {
+        setMotionError('Разреши доступ к движению в настройках iPhone.');
+      }
+    } catch {
+      setMotionError('Не удалось подключить шагомер.');
+    } finally {
+      setRequesting(false);
+    }
+  }
 
   function saveGoal() {
     const next = parseStepGoal(draft.trim());
@@ -881,13 +972,13 @@ function DailySteps({ userId }: { userId: number }) {
     setGoal(next);
     setDraft(String(next));
 
-    if (Platform.OS === 'web') {
+    if (isWeb) {
       try {
         localStorage.setItem(storageKey, String(next));
         setFeedback('Цель сохранена в этом браузере.');
         return;
       } catch {
-        // The goal is still available while the screen is open.
+        // Цель останется доступной до закрытия экрана.
       }
     }
 
@@ -897,29 +988,49 @@ function DailySteps({ userId }: { userId: number }) {
   return (
     <View style={styles.card}>
       <Text style={styles.sectionTitle}>Активность сегодня</Text>
+      <Text style={styles.description}>Шаги: {steps ?? 'нет данных'}</Text>
+      <Text style={styles.description}>Дневная цель: {goal} шагов</Text>
       <Text style={styles.description}>
-        Шаги: {demo ? DEMO_STEPS : 'нет данных'}
-      </Text>
-      <Text style={styles.description}>
-        Дневная цель: {goal} шагов
-      </Text>
-      <Text style={styles.description}>
-        Прогресс: {demo ? `${progress}%` : 'нет данных'}
-      </Text>
-      <Text style={styles.note}>
-        {demo
-          ? 'Источник: тестовые данные. Это пример, а не измерение.'
-          : 'Источник: телефон и браслет пока не подключены к подсчёту шагов.'}
+        Прогресс: {progress === null ? 'нет данных' : `${progress}%`}
       </Text>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setDemo(!demo)}
-      >
-        <Text style={styles.link}>
-          {demo ? 'Скрыть пример' : 'Показать пример'}
+      <Text style={styles.note}>
+        {isIOS
+          ? 'Источник: шагомер iPhone.'
+          : demo
+            ? 'Источник: тестовые данные.'
+            : 'Для подсчёта шагов нужна версия приложения для iPhone.'}
+      </Text>
+
+      {isIOS && !connected ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={requesting}
+          onPress={() => void connectPedometer()}
+          style={styles.button}
+        >
+          <Text style={styles.buttonText}>
+            {requesting ? 'Подключаем…' : 'Подключить шагомер'}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {isIOS && motionError ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {motionError}
         </Text>
-      </Pressable>
+      ) : null}
+
+      {!isIOS ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setDemo((previous) => !previous)}
+        >
+          <Text style={styles.link}>
+            {demo ? 'Скрыть пример' : 'Показать пример'}
+          </Text>
+        </Pressable>
+      ) : null}
 
       <TextInput
         accessibilityLabel="Новая дневная цель в шагах"

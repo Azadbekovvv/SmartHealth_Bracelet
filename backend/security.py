@@ -46,7 +46,24 @@ def verify_password(password: str, password_hash: str) -> bool:
     return password_hasher.verify(password, password_hash)
 
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(
+    user_id: int,
+    token_version: int,
+) -> str:
+    now = datetime.now(timezone.utc)
+
+    payload = {
+        "sub": str(user_id),
+        "iat": now,
+        "exp": now + timedelta(minutes=TOKEN_EXPIRE_MINUTES),
+        "ver": token_version,
+    }
+
+    return jwt.encode(
+        payload,
+        SECRET_KEY,
+        algorithm=ALGORITHM,
+    )
     now = datetime.now(timezone.utc)
 
     payload = {
@@ -93,6 +110,9 @@ def get_current_user(
     user = db.get(User, user_id)
 
     if user is None:
+        raise unauthorized
+
+    if payload.get("ver") != user.token_version:
         raise unauthorized
 
     return user

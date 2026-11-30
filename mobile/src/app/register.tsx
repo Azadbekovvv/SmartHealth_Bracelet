@@ -12,8 +12,8 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_URL } from '../session';
 
-const API_URL = 'https://smarthealth-bracelet.onrender.com';
 
 export default function RegisterScreen() {
     const [name, setName] = useState('');
