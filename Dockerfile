@@ -7,6 +7,7 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 
 COPY frontend/ ./
+ARG VITE_GOOGLE_WEB_CLIENT_ID
 RUN npm run build
 
 

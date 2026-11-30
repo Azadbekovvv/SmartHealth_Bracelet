@@ -1,14 +1,18 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Integer,
+    JSON,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,16 +36,85 @@ class User(Base):
         unique=True,
         index=True,
     )
-    password_hash: Mapped[str] = mapped_column(String(255))
+    password_hash: Mapped[str | None] = mapped_column(String(255))
     token_version: Mapped[int] = mapped_column(
         Integer,
         default=0,
         server_default="0",
     )
+    daily_step_goal: Mapped[int] = mapped_column(Integer, default=10_000, server_default="10000")
+    activity_time_zone: Mapped[str] = mapped_column(String(100), default="UTC", server_default="UTC")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=utc_now,
     )
+
+
+class LoginIdentity(Base):
+    __tablename__ = "login_identities"
+    __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_login_identity_user_provider"),)
+
+    provider: Mapped[str] = mapped_column(String(20), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(255), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+
+
+class LoginChallenge(Base):
+    __tablename__ = "login_challenges"
+
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class PendingRegistration(Base):
+    __tablename__ = "pending_registrations"
+
+    email: Mapped[str] = mapped_column(String(254), primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    code_hash: Mapped[str] = mapped_column(String(64))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class ActivityDay(Base):
+    __tablename__ = "activity_days"
+    __table_args__ = (
+        CheckConstraint("steps >= 0", name="ck_activity_nonnegative_steps"),
+        CheckConstraint("goal BETWEEN 1 AND 100000", name="ck_activity_goal_range"),
+    )
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    steps: Mapped[int] = mapped_column(Integer)
+    goal: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(25))
+
+
+class AssistantMessage(Base):
+    __tablename__ = "assistant_messages"
+    __table_args__ = (CheckConstraint("role IN ('user', 'assistant')", name="ck_assistant_role"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(10))
+    text: Mapped[str] = mapped_column(Text)
+
+
+class UserPreferences(Base):
+    __tablename__ = "user_preferences"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    settings: Mapped[dict] = mapped_column(JSON)
+
+
+class PushSubscription(Base):
+    __tablename__ = "push_subscriptions"
+
+    token: Mapped[str] = mapped_column(String(200), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
 
 
 class Bracelet(Base):
@@ -61,6 +134,7 @@ class Bracelet(Base):
     )
     name: Mapped[str] = mapped_column(String(100))
     device_key_hash: Mapped[str] = mapped_column(String(255))
+    device_public_key: Mapped[str | None] = mapped_column(Text)
     last_seen_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         default=None,
@@ -69,6 +143,43 @@ class Bracelet(Base):
         DateTime(timezone=True),
         default=utc_now,
     )
+
+
+class DeviceEvent(Base):
+    __tablename__ = "device_events"
+
+    bracelet_id: Mapped[int] = mapped_column(ForeignKey("bracelets.id", ondelete="CASCADE"), primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class EmergencyContact(Base):
+    __tablename__ = "emergency_contacts"
+    __table_args__ = (UniqueConstraint("user_id", "email", name="uq_emergency_contact_email"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(100))
+    email: Mapped[str] = mapped_column(String(254))
+
+
+class EmergencyDelivery(Base):
+    __tablename__ = "emergency_deliveries"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["bracelet_id", "event_id"], ["device_events.bracelet_id", "device_events.event_id"], ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bracelet_id: Mapped[int] = mapped_column(Integer)
+    event_id: Mapped[str] = mapped_column(String(32))
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("emergency_contacts.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(24), default="queued", index=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Measurement(Base):
@@ -98,6 +209,7 @@ class Measurement(Base):
     )
     heart_rate: Mapped[int | None] = mapped_column(Integer)
     spo2: Mapped[float | None] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(20), default="device_api", server_default="device_api")
     battery_level: Mapped[int | None] = mapped_column(Integer)
     measured_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -209,7 +321,7 @@ class Notification(Base):
         ForeignKey("users.id"),
         index=True,
     )
-    bracelet_id: Mapped[int] = mapped_column(
+    bracelet_id: Mapped[int | None] = mapped_column(
         ForeignKey("bracelets.id"),
         index=True,
     )
@@ -220,6 +332,10 @@ class Notification(Base):
         ForeignKey("alert_rules.id", ondelete="SET NULL"),
     )
     message: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(String(30), default="general", server_default="general")
+    event_key: Mapped[str | None] = mapped_column(String(120), unique=True)
+    push_status: Mapped[str] = mapped_column(String(24), default="idle", server_default="idle", index=True)
+    push_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_read: Mapped[bool] = mapped_column(
         Boolean,
         default=False,

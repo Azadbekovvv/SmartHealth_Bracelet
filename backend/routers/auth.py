@@ -1,18 +1,22 @@
+import hashlib
+import hmac
 import logging
+import os
 from datetime import datetime, timezone
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from backend.database import get_db
-from backend.models import User, PasswordResetToken
+from backend.database import SessionLocal, get_db
+from backend.models import PendingRegistration, User, PasswordResetToken
 
 from backend.schemas import (
     LoginRequest,
     RegisterRequest,
+    ConfirmRegistration,
     TokenResponse,
     UserResponse,
     ForgotPasswordRequest,
@@ -28,7 +32,7 @@ from backend.security import (
     verify_password,
 )
 
-from backend.email_service import send_reset_email
+from backend.email_service import send_email, send_reset_email
 
 from backend.password_reset import (
     generate_reset_code,
@@ -57,57 +61,74 @@ router = APIRouter(
 # REGISTER
 # ==========================================
 
-@router.post(
-    "/register",
-    response_model=UserResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-def register(
-    data: RegisterRequest,
-    request: Request,
-    db: Session = Depends(get_db),
-):
+def registration_hash(email: str, code: str) -> str:
+    secret = os.environ["PASSWORD_RESET_SECRET"].encode()
+    message = f"signup:{email}:{code}".encode()
+    return hmac.new(secret, message, hashlib.sha256).hexdigest()
+
+
+def issue_registration(email: str, name: str, password: str) -> None:
+    try:
+        with SessionLocal() as db:
+            if db.scalar(select(User.id).where(User.email == email)) is not None:
+                return
+            pending = db.get(PendingRegistration, email, with_for_update=True)
+            now = datetime.now(timezone.utc)
+            if pending and (now - pending.created_at).total_seconds() < RESET_CODE_RESEND_SECONDS:
+                return
+            if pending is None:
+                pending = PendingRegistration(email=email)
+                db.add(pending)
+            code = generate_reset_code()
+            pending.name = name
+            pending.password_hash = hash_password(password)
+            pending.code_hash = registration_hash(email, code)
+            pending.created_at = now
+            pending.expires_at = get_reset_expiration()
+            pending.attempts = 0
+            db.flush()
+            send_email(
+                email, "SmartHealth — подтверждение email",
+                f"<p>Код регистрации: <strong>{code}</strong>.</p><p>Код действует 10 минут. Если вы не запрашивали регистрацию, проигнорируйте письмо.</p>",
+            )
+            db.commit()
+    except (httpx.HTTPError, SQLAlchemyError, KeyError):
+        logger.warning("Registration code could not be prepared or delivered")
+
+
+@router.post("/register", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED)
+def register(data: RegisterRequest, request: Request, tasks: BackgroundTasks):
     email = str(data.email).lower()
+    check_rate_limit("register_ip", get_client_ip(request), limit=5, window_seconds=3600)
+    check_rate_limit("register_email", email, limit=3, window_seconds=900)
+    tasks.add_task(issue_registration, email, data.name, data.password)
+    return MessageResponse(message="Если регистрация доступна, код будет отправлен на почту")
 
-    check_rate_limit(
-        action="register_ip",
-        identifier=get_client_ip(request),
-        limit=5,
-        window_seconds=3600,
-    )
 
-    existing_user = db.scalar(
-        select(User).where(User.email == email)
-    )
-
-    if existing_user is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Пользователь с таким email уже существует",
-        )
-
-    user = User(
-        name=data.name,
-        email=email,
-        password_hash=hash_password(data.password),
-    )
-
+@router.post("/register/confirm", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+def complete_registration(data: ConfirmRegistration, request: Request, db: Session = Depends(get_db)):
+    email = str(data.email).lower()
+    check_rate_limit("register_confirm_ip", get_client_ip(request), limit=30, window_seconds=900)
+    check_rate_limit("register_confirm_email", email, limit=10, window_seconds=900)
+    invalid = HTTPException(400, "Неверный или недействительный код регистрации")
+    pending = db.get(PendingRegistration, email, with_for_update=True)
+    if not pending or pending.attempts >= RESET_CODE_MAX_ATTEMPTS or pending.expires_at <= datetime.now(timezone.utc):
+        raise invalid
+    code_matches = hmac.compare_digest(registration_hash(email, data.code), pending.code_hash)
+    if not code_matches or not verify_password(data.password, pending.password_hash):
+        pending.attempts += 1
+        db.commit()
+        raise invalid
+    user = User(name=pending.name, email=email, password_hash=pending.password_hash)
     db.add(user)
-
+    db.delete(pending)
     try:
         db.commit()
-
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Не удалось создать пользователя: конфликт данных",
-        )
-
-    db.refresh(user)
-
+        raise invalid from exc
     return user
+
 
 
 # ==========================================
@@ -144,7 +165,7 @@ def login(
     )
 
     stored_hash = (
-        user.password_hash if user is not None else DUMMY_HASH
+        user.password_hash if user is not None and user.password_hash is not None else DUMMY_HASH
     )
 
     password_is_valid = verify_password(
@@ -152,7 +173,7 @@ def login(
         stored_hash,
     )
 
-    if user is None or not password_is_valid:
+    if user is None or user.password_hash is None or not password_is_valid:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Неверный email или пароль",
@@ -192,7 +213,7 @@ def get_my_profile(
 def forgot_password(
     data: ForgotPasswordRequest,
     request: Request,
-    db: Session = Depends(get_db),
+    tasks: BackgroundTasks,
 ):
     email = str(data.email).lower()
 
@@ -210,18 +231,27 @@ def forgot_password(
         window_seconds=900,
     )
 
-    response = MessageResponse(
-        message="Если аккаунт существует, код отправлен на почту"
-    )
+    tasks.add_task(issue_reset_code, email)
+    return MessageResponse(message="Если аккаунт поддерживает восстановление, код будет отправлен на почту")
 
+
+def issue_reset_code(email: str) -> None:
+    try:
+        with SessionLocal() as db:
+            save_and_send_reset_code(email, db)
+    except (httpx.HTTPError, SQLAlchemyError, KeyError):
+        logger.warning("Password reset email could not be prepared or delivered")
+
+
+def save_and_send_reset_code(email: str, db: Session) -> None:
     user = db.scalar(
         select(User)
         .where(User.email == email)
         .with_for_update()
     )
 
-    if user is None:
-        return response
+    if user is None or user.password_hash is None:
+        return
 
     now = datetime.now(timezone.utc)
 
@@ -237,7 +267,7 @@ def forgot_password(
         ).total_seconds()
 
         if elapsed < RESET_CODE_RESEND_SECONDS:
-            return response
+            return
 
     code = generate_reset_code()
 
@@ -258,24 +288,9 @@ def forgot_password(
     reset_token.used = False
     reset_token.created_at = now
 
-    try:
-        db.flush()
-
-        send_reset_email(
-            user.email,
-            code,
-        )
-
-        db.commit()
-
-    except httpx.HTTPError:
-        db.rollback()
-
-        logger.warning(
-            "Password reset email delivery failed"
-        )
-
-    return response
+    db.flush()
+    send_reset_email(user.email, code)
+    db.commit()
 
 
 # ==========================================
@@ -318,7 +333,7 @@ def reset_password(
         .with_for_update()
     )
 
-    if user is None:
+    if user is None or user.password_hash is None:
         raise invalid_code
 
     reset_token = db.scalar(

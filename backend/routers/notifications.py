@@ -1,10 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+import os
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
-from backend.models import Bracelet, Notification, User
+from backend.models import Bracelet, Notification, PushSubscription, User
+from backend.rate_limiter import check_rate_limit, get_client_ip
 from backend.schemas import NotificationResponse
 from backend.security import get_current_user
 
@@ -13,6 +17,36 @@ router = APIRouter(
     prefix="/notifications",
     tags=["Уведомления"],
 )
+
+
+class PushTokenRequest(BaseModel):
+    token: str = Field(pattern=r"^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{10,120}\]$", repr=False)
+
+
+@router.put("/push-token", status_code=204)
+def register_push_token(
+    data: PushTokenRequest, request: Request,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    check_rate_limit("push_ip", get_client_ip(request), limit=30, window_seconds=900)
+    check_rate_limit("push_user", str(user.id), limit=15, window_seconds=900)
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    existing = db.get(PushSubscription, data.token)
+    count = db.scalar(select(func.count()).select_from(PushSubscription).where(PushSubscription.user_id == user.id))
+    if count >= 5 and (existing is None or existing.user_id != user.id):
+        raise HTTPException(409, "Для аккаунта уже зарегистрировано пять устройств")
+    db.execute(insert(PushSubscription).values(
+        token=data.token, user_id=user.id,
+    ).on_conflict_do_update(index_elements=[PushSubscription.token], set_={"user_id": user.id}))
+    db.commit()
+
+
+@router.delete("/push-token", status_code=204)
+def unregister_push_token(
+    data: PushTokenRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    db.execute(delete(PushSubscription).where(PushSubscription.token == data.token, PushSubscription.user_id == user.id))
+    db.commit()
 
 
 @router.get(
@@ -94,6 +128,8 @@ def create_test_sos(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if os.getenv("ENABLE_TEST_SOS") != "1":
+        raise HTTPException(404, "Тестовый режим SOS выключен")
     bracelet = db.scalar(
         select(Bracelet).where(
             Bracelet.id == bracelet_id,

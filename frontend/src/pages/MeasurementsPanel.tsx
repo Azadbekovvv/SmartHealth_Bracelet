@@ -17,6 +17,7 @@ type Measurement = {
     spo2: number | null
     battery_level: number | null
     measured_at: string
+    source?: string
 }
 
 type Props = {
@@ -160,6 +161,7 @@ export default function MeasurementsPanel({ braceletId, token }: Props) {
             {!loading && !error && measurement && (
                 <>
                     <h4>Последнее из полученных измерений</h4>
+                    <p>{measurement.source === 'ble_signed' ? 'Подписано браслетом · время получения телефоном' : 'Получено через API устройства'}</p>
 
                     <div className="metrics-grid">
                         <div className="metric-card">

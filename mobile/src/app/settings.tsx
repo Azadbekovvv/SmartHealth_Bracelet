@@ -1,0 +1,131 @@
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Platform, ScrollView, Switch, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import GoogleButton from '../components/google-button';
+import { configureBiometrics } from '../components/biometric-gate';
+import { WellnessButton, WellnessInput, wellnessStyles as styles } from '../components/wellness-ui';
+import { googleClientId } from '../google-api';
+import { registerPush, unregisterPush } from '../push-registration';
+import { clearToken, getToken } from '../session';
+import { messageOf, wellnessApi } from '../wellness-api';
+
+type Lang = 'ru' | 'kk' | 'en';
+type Preferences = {
+  language: Lang; battery: boolean; connection: boolean; activity: boolean; measurement_alerts: boolean; sos: boolean;
+};
+type Account = { name: string; has_password: boolean; google_linked: boolean; preferences: Preferences };
+const labels = {
+  battery: 'Низкий заряд', connection: 'Потеря подключения', activity: 'Достижение цели',
+  measurement_alerts: 'Правила показателей', sos: 'SOS',
+} as const;
+
+export default function SettingsScreen() {
+  const [account, setAccount] = useState<Account>();
+  const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [linking, setLinking] = useState(false);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void wellnessApi<Account>('/settings').then((data) => { if (active) setAccount(data); })
+      .catch((reason: unknown) => { if (active) setError(messageOf(reason)); });
+    return () => { active = false; };
+  }, []);
+
+  async function action(work: () => Promise<void>) {
+    if (busy) return;
+    setError(''); setStatus(''); setBusy(true);
+    try { await work(); }
+    catch (reason) { setError(reason instanceof Error && !(reason instanceof TypeError) ? reason.message : messageOf(reason)); }
+    finally { setBusy(false); }
+  }
+  async function exit() {
+    await unregisterPush().catch(() => {});
+    clearToken();
+    router.replace('/login');
+  }
+  const token = getToken();
+  const supportsGoogle = googleClientId && (Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID);
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#F4F8F7' }}>
+      <ScrollView contentContainerStyle={styles.shell} keyboardShouldPersistTaps="handled">
+        <WellnessButton quiet title="Назад" onPress={() => router.back()} />
+        <Text style={styles.heading}>Настройки</Text>
+        {!account && !error && <Text style={styles.note}>Загрузка…</Text>}
+        {account && <>
+          <View style={styles.card}>
+            <Text style={styles.title}>Профиль</Text>
+            <WellnessInput accessibilityLabel="Имя" value={account.name} onChangeText={(name) => setAccount({ ...account, name })} maxLength={100} />
+            <Text style={styles.note}>Язык ответов ассистента</Text>
+            <View style={styles.row}>
+              {([['ru', 'Русский'], ['kk', 'Қазақша'], ['en', 'English']] as const).map(([language, label]) => (
+                <WellnessButton key={language} quiet={language !== account.preferences.language} title={label}
+                  onPress={() => setAccount({ ...account, preferences: { ...account.preferences, language } })} />
+              ))}
+            </View>
+            <Text style={styles.title}>Push-уведомления</Text>
+            {Object.entries(labels).map(([key, label]) => {
+              const preference = key as keyof typeof labels;
+              return (
+                <View style={styles.row} key={key}>
+                  <Switch accessibilityLabel={label} value={account.preferences[preference]}
+                    onValueChange={(value) => setAccount({ ...account, preferences: { ...account.preferences, [preference]: value } })} />
+                  <Text style={styles.text}>{label}</Text>
+                </View>
+              );
+            })}
+            <WellnessButton title="Сохранить настройки" disabled={busy} onPress={() => void action(async () => {
+              setAccount(await wellnessApi('/settings', 'PUT', { name: account.name, preferences: account.preferences }));
+              setStatus('Настройки сохранены.');
+            })} />
+            {Platform.OS !== 'web' && <WellnessButton quiet title="Разрешить push на этом устройстве" disabled={busy}
+              onPress={() => void action(async () => { await registerPush(); setStatus('Устройство зарегистрировано для push.'); })} />}
+          </View>
+          <View style={styles.card}>
+            <Text style={styles.title}>Аккаунт</Text>
+            <Text style={styles.note}>{account.google_linked ? 'Аккаунт Google привязан.' : 'Аккаунт Google ещё не привязан.'}</Text>
+            {account.has_password && (
+              <>
+                <WellnessInput accessibilityLabel="Текущий пароль" placeholder="Текущий пароль" value={password}
+                  onChangeText={setPassword} secureTextEntry autoComplete="current-password" maxLength={128} />
+                {supportsGoogle && !account.google_linked && <WellnessButton quiet title="Привязать Google" disabled={!password || busy}
+                  onPress={() => setLinking(!linking)} />}
+                {linking && token && <GoogleButton token={token} password={password} onLinked={() => {
+                  setLinking(false); setPassword(''); setAccount({ ...account, google_linked: true });
+                  setStatus('Google привязан.');
+                }} />}
+                <WellnessInput accessibilityLabel="Новый пароль" placeholder="Новый пароль" value={newPassword}
+                  onChangeText={setNewPassword} secureTextEntry autoComplete="new-password" maxLength={128} />
+                <WellnessButton quiet title="Сменить пароль" disabled={busy || !password || newPassword.length < 8} onPress={() => void action(async () => {
+                  await wellnessApi('/settings/password', 'POST', { current_password: password, new_password: newPassword });
+                  clearToken();
+                  router.replace('/login');
+                })} />
+              </>
+            )}
+            <WellnessButton quiet title="Экстренные контакты и история SOS" onPress={() => router.push('/sos')} />
+            {Platform.OS !== 'web' && <>
+              <WellnessButton quiet title="Включить биометрическую блокировку" disabled={busy} onPress={() => void action(async () => {
+                await configureBiometrics(true);
+                setStatus('Биометрия включена на этом устройстве.');
+              })} />
+              <WellnessButton quiet title="Выключить биометрическую блокировку" disabled={busy} onPress={() => void action(async () => {
+                await configureBiometrics(false);
+                setStatus('Биометрия выключена.');
+              })} />
+            </>}
+            <WellnessButton quiet title="Выйти" disabled={busy} onPress={() => void action(exit)} />
+          </View>
+        </>}
+        {status && <Text style={styles.note}>{status}</Text>}
+        {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

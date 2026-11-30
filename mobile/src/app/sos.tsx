@@ -1,136 +1,85 @@
-import { useState } from 'react';
-import { Link, useLocalSearchParams } from 'expo-router';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Linking, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { WellnessButton, WellnessInput, wellnessStyles as styles } from '../components/wellness-ui';
+import { messageOf, wellnessApi } from '../wellness-api';
 
-import { API_URL, getToken } from '../session';
-
-type SosLocation = {
-    latitude: number;
-    longitude: number;
+type Contact = { id: number; name: string; email: string };
+type Event = {
+  event_id: string; bracelet_id: number; received_at: string;
+  latitude: number | null; longitude: number | null; deliveries: string[];
+};
+const deliveryStates: Record<string, string> = {
+  queued: 'В очереди', sending: 'Отправляется', submitted: 'Принято почтовым сервисом',
+  failed: 'Ошибка отправки', unknown: 'Отправка не подтверждена',
+  not_configured: 'Канал не настроен', contact_removed: 'Контакт удалён',
 };
 
-function getSosLocation(): Promise<SosLocation | null> {
-    if (
-        Platform.OS !== 'web' ||
-        typeof navigator === 'undefined' ||
-        !navigator.geolocation
-    ) {
-        return Promise.resolve(null);
-    }
-
-    return new Promise((resolve) => {
-        navigator.geolocation.getCurrentPosition(
-            ({ coords }) =>
-                resolve({ latitude: coords.latitude, longitude: coords.longitude }),
-            () => resolve(null),
-            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-        );
-    });
-}
-
 export default function SosScreen() {
-    const { braceletId: rawId } = useLocalSearchParams<{ braceletId?: string }>();
-    const braceletId = Number(rawId);
-    const validId = Number.isSafeInteger(braceletId) && braceletId > 0;
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
 
-    const [busy, setBusy] = useState(false);
-    const [saved, setSaved] = useState(false);
-    const [message, setMessage] = useState('');
+  useEffect(() => {
+    let active = true;
+    void Promise.all([wellnessApi<Contact[]>('/sos/contacts'), wellnessApi<Event[]>('/sos/events')])
+      .then(([people, history]) => { if (active) { setContacts(people); setEvents(history); } })
+      .catch((reason: unknown) => { if (active) setError(messageOf(reason)); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, []);
 
-    async function sendTestSos() {
-        if (!validId || busy || saved) return;
+  async function action(work?: () => Promise<unknown>) {
+    if (busy) return;
+    setError(''); setBusy(true);
+    try {
+      if (work) await work();
+      const [people, history] = await Promise.all([wellnessApi<Contact[]>('/sos/contacts'), wellnessApi<Event[]>('/sos/events')]);
+      setContacts(people); setEvents(history);
+    } catch (reason) { setError(messageOf(reason)); } finally { setBusy(false); }
+  }
 
-        const token = getToken();
-        if (!token) {
-            setMessage('Войди в аккаунт SmartHealth и попробуй ещё раз.');
-            return;
-        }
-
-        setBusy(true);
-        setMessage('Определяем местоположение…');
-
-        try {
-            const location = await getSosLocation().catch(() => null);
-            setMessage('Сохраняем тестовый SOS…');
-
-            const response = await fetch(
-                `${API_URL}/notifications/test-sos/${braceletId}`,
-                {
-                    method: 'POST',
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify(location ?? {}),
-                },
-            );
-
-            if (response.status === 401) {
-                setMessage('Сессия истекла. Войди в аккаунт заново.');
-                return;
-            }
-            if (response.status !== 201) {
-                setMessage(`Не удалось сохранить SOS. Код сервера: ${response.status}.`);
-                return;
-            }
-
-            setSaved(true);
-            setMessage(
-                location
-                    ? 'Тестовый SOS сохранён с координатами.'
-                    : 'Тестовый SOS сохранён. Местоположение недоступно.',
-            );
-        } catch {
-            setMessage('Нет подтверждения от сервера. Проверь «Уведомления» перед повтором.');
-        } finally {
-            setBusy(false);
-        }
-    }
-
-    return (
-        <SafeAreaView
-            style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#F4F8F7' }}
-        >
-            <View style={{ gap: 16, padding: 24, borderRadius: 24, backgroundColor: '#FFFFFF' }}>
-                <Text style={{ fontSize: 28, fontWeight: '800', color: '#163442' }}>
-                    Тестовый SOS
-                </Text>
-
-                <Text style={{ fontSize: 16, color: '#34534F' }}>
-                    {validId
-                        ? `Браслет №${braceletId}. Тест создаст запись в «Уведомлениях». Звонка в 112 не будет.`
-                        : 'Вернись на главную и выбери браслет.'}
-                </Text>
-
-                {validId && !saved && (
-                    <Pressable
-                        accessibilityRole="button"
-                        disabled={busy}
-                        onPress={() => void sendTestSos()}
-                        style={{
-                            padding: 16,
-                            borderRadius: 14,
-                            backgroundColor: '#B42318',
-                            opacity: busy ? 0.6 : 1,
-                        }}
-                    >
-                        <Text style={{ color: '#FFFFFF', fontWeight: '700', textAlign: 'center' }}>
-                            {busy ? 'Отправляем…' : 'Подтвердить тест'}
-                        </Text>
-                    </Pressable>
-                )}
-
-                {message !== '' && (
-                    <Text accessibilityLiveRegion="polite" style={{ color: '#34534F' }}>
-                        {message}
-                    </Text>
-                )}
-
-                <Link href="/" replace style={{ color: '#087F70', textAlign: 'center' }}>
-                    На главную
-                </Link>
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#F4F8F7' }}>
+      <ScrollView contentContainerStyle={styles.shell} keyboardShouldPersistTaps="handled">
+        <WellnessButton quiet title="Назад" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+        <Text style={styles.heading}>SOS</Text>
+        <Text style={styles.note}>Чтобы отправить SOS, нажми физическую кнопку браслета. Получение события зависит от Bluetooth, сети и разрешений. Статус почтового сервиса не гарантирует доставку.</Text>
+        <View style={styles.card}>
+          <Text style={styles.title}>Экстренные контакты</Text>
+          {contacts.map((contact) => (
+            <View key={contact.id} style={styles.row}>
+              <Text style={styles.text}>{contact.name} · {contact.email}</Text>
+              <WellnessButton quiet title="Удалить" disabled={busy} onPress={() => void action(() => wellnessApi('/sos/contacts/' + contact.id, 'DELETE'))} />
             </View>
-        </SafeAreaView>
-    );
+          ))}
+          <WellnessInput accessibilityLabel="Имя контакта" placeholder="Имя контакта" value={name} onChangeText={setName} maxLength={100} />
+          <WellnessInput accessibilityLabel="Email контакта" placeholder="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+          <WellnessButton title="Добавить контакт" disabled={busy || !name.trim() || !email.trim()} onPress={() => void action(async () => {
+            await wellnessApi('/sos/contacts', 'POST', { name: name.trim(), email: email.trim() });
+            setName(''); setEmail('');
+          })} />
+        </View>
+        <View style={styles.card}>
+          <Text style={styles.title}>История SOS</Text>
+          <WellnessButton quiet title={busy ? 'Загрузка…' : 'Обновить'} disabled={busy} onPress={() => void action()} />
+          {!events.length && !busy && <Text style={styles.note}>Событий пока нет.</Text>}
+          {events.map((event) => (
+            <View key={event.bracelet_id + event.event_id} style={{ gap: 6 }}>
+              <Text style={styles.text}>{new Date(event.received_at).toLocaleString()} · Браслет №{event.bracelet_id}</Text>
+              <Text style={styles.note}>{event.deliveries.length
+                ? event.deliveries.map((status) => deliveryStates[status] ?? status).join(', ') : 'Экстренные контакты не настроены.'}</Text>
+              {event.latitude !== null && event.longitude !== null && <WellnessButton quiet title="Открыть координаты на карте"
+                onPress={() => void Linking.openURL('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(event.latitude + ',' + event.longitude)).catch(() => setError('Не удалось открыть карту.'))} />}
+            </View>
+          ))}
+        </View>
+        {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+      </ScrollView>
+    </SafeAreaView>
+  );
 }

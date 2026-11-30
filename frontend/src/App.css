@@ -619,6 +619,63 @@ button:focus-visible {
   font: inherit;
 }
 
+.google-auth,
+.account-panel {
+  margin-block: 16px;
+}
+
+.wellness-tabs,
+.activity-calendar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
+}
+.wellness-tabs button[aria-pressed="true"],
+.activity-calendar .reached {
+  color: #fff;
+  background: #087f70;
+}
+.activity-calendar span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: #f4f8f7;
+}
+.wellness-card {
+  display: grid;
+  gap: 12px;
+  padding: clamp(16px, 4vw, 24px);
+  margin-block: 16px;
+  background: white;
+  color: #163442;
+  border-radius: 18px;
+}
+.wellness-card h2, .wellness-card p { margin: 0; }
+.wellness-card form, .wellness-card fieldset { display: grid; gap: 10px; }
+.wellness-card input:not([type='checkbox']), .wellness-card select, .wellness-card textarea {
+  display: block;
+  width: min(100%, 32rem);
+  margin-top: 5px;
+  border: 1px solid #bfd4cf;
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+}
+.assistant-history { display: grid; gap: 8px; max-height: 22rem; overflow-y: auto; }
+.assistant-history p { background: #f4f8f7; padding: 12px; border-radius: 10px; overflow-wrap: anywhere; }
+
+.account-panel[open] > summary {
+  margin-bottom: 12px;
+}
+
+.account-panel input {
+  display: block;
+  margin-top: 8px;
+}
+
 .auth-switch {
   display: flex;
   align-items: center;

@@ -1,10 +1,7 @@
 import { router } from 'expo-router';
-import { Pedometer } from 'expo-sensors';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  AppState,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +12,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { API_URL, clearToken, getToken } from '../session';
+import ActivitySteps from '../components/activity-steps';
+import AirQualityCard from '../components/air-quality-card';
+import BraceletConnection from '../components/bracelet-connection';
+import TrendChart from '../components/trend-chart';
+import { unregisterPush } from '../push-registration';
 
 type Tab = 'home' | 'activity' | 'profile';
 
@@ -26,6 +28,7 @@ type Profile = {
 
 type Bracelet = {
   id: number;
+  serial_number: string;
   name?: string | null;
 };
 
@@ -40,6 +43,7 @@ type Measurement = {
   battery_level?: number | null;
   measured_at?: string | null;
   received_at?: string | null;
+  source?: string;
 };
 
 class ApiError extends Error {
@@ -68,6 +72,7 @@ function isBracelet(value: unknown): value is Bracelet {
   return (
     isObject(value) &&
     typeof value.id === 'number' &&
+    typeof value.serial_number === 'string' &&
     (value.name == null || typeof value.name === 'string')
   );
 }
@@ -213,6 +218,11 @@ export default function HomeScreen() {
     router.replace('/login');
   }, []);
 
+  const logoutByChoice = useCallback(async () => {
+    await unregisterPush().catch(() => {});
+    logout();
+  }, [logout]);
+
   useEffect(() => {
     const token = getToken();
 
@@ -278,7 +288,7 @@ export default function HomeScreen() {
       }
     }
 
-    void loadAccount();
+    queueMicrotask(() => { if (active) void loadAccount(); });
 
     return () => {
       active = false;
@@ -293,7 +303,8 @@ export default function HomeScreen() {
     const token = getToken();
 
     if (!token) {
-      logout();
+      clearToken();
+      router.replace('/login');
       return;
     }
 
@@ -302,11 +313,10 @@ export default function HomeScreen() {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 90_000);
 
-    setMeasurement(null);
-    setMeasurementError('');
-    setMeasurementsLoading(true);
-
     async function loadMeasurements() {
+      setMeasurement(null);
+      setMeasurementError('');
+      setMeasurementsLoading(true);
       try {
         const result = await request(
           `/bracelets/${selectedId}/measurements`,
@@ -358,7 +368,7 @@ export default function HomeScreen() {
       }
     }
 
-    void loadMeasurements();
+    queueMicrotask(() => { if (active) void loadMeasurements(); });
 
     return () => {
       active = false;
@@ -432,6 +442,7 @@ export default function HomeScreen() {
 
       const newBracelet: Bracelet = {
         id: result.id,
+        serial_number: result.serial_number,
         name: result.name,
       };
 
@@ -515,30 +526,21 @@ export default function HomeScreen() {
                 Здесь отображаются данные твоего аккаунта.
               </Text>
 
-              <DailySteps key={profile.id} userId={profile.id} />
+              <ActivitySteps key={profile.id} userId={profile.id} />
+              <AirQualityCard />
+              <Pressable accessibilityRole="button" style={styles.button} onPress={() => router.push('/assistant')}>
+                <Text style={styles.buttonText}>AI Assistant</Text>
+              </Pressable>
 
               <View style={styles.card}>
                 <Text style={styles.sectionTitle}>Мои браслеты</Text>
 
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => {
-                    if (!selected) return;
-
-                    router.push({
-                      pathname: '/sos',
-                      params: { braceletId: String(selected.id) },
-                    });
-                  }}
-                  style={{
-                    backgroundColor: '#B42318',
-                    borderRadius: 14,
-                    padding: 16,
-                    marginVertical: 12,
-                  }}
+                  onPress={() => router.push('/sos')}
                 >
-                  <Text style={{ color: '#FFFFFF', fontWeight: '700', textAlign: 'center' }}>
-                    SOS · Тестовый режим
+                  <Text style={styles.link}>
+                    Экстренные контакты и история SOS
                   </Text>
                 </Pressable>
 
@@ -612,8 +614,7 @@ export default function HomeScreen() {
                 )}
 
                 <Text style={styles.note}>
-                  Добавление создаёт запись в базе. Подключение
-                  физического браслета по Bluetooth ещё не выполнено.
+                  Добавление создаёт запись в аккаунте. Для получения подписанных событий нужна привязка физического устройства.
                 </Text>
 
                 {bracelets.length === 0 ? (
@@ -728,18 +729,19 @@ export default function HomeScreen() {
                         {!measurement
                           ? 'Для этого браслета измерений пока нет.'
                           : Number.isFinite(timestamp)
-                            ? `Время измерения: ${new Date(timestamp).toLocaleString('ru-RU')}`
+                            ? (measurement.source === 'ble_signed' ? 'Получено телефоном · ' : 'Время измерения · ') +
+                              new Date(timestamp).toLocaleString('ru-RU')
                             : 'Время измерения отсутствует.'}
                       </Text>
 
-                      <Text style={styles.note}>
-                        Сохранённые показания из базы не подтверждают,
-                        что браслет сейчас подключён.
-                      </Text>
+                      {measurement && <Text style={styles.note}>
+                        {measurement.source === 'ble_signed' ? 'Источник · подписано браслетом' : 'Источник · API устройства'}
+                      </Text>}
                       <Text style={styles.sectionTitle}>
                         История измерений
                       </Text>
 
+                      {history.length > 1 && <TrendChart readings={history} />}
                       {history.length === 0 ? (
                         <Text style={styles.description}>
                           Измерений пока нет.
@@ -784,14 +786,12 @@ export default function HomeScreen() {
             </>
           ) : null}
 
+          {!loading && profile && (
+            <BraceletConnection key={profile.id + ':' + (selected?.id ?? 0)} userId={profile.id} bracelet={selected} show={tab === 'home'} />
+          )}
+
           {!loading && profile && tab === 'activity' ? (
-            <View style={styles.card}>
-              <Text style={styles.title}>Активность</Text>
-              <Text style={styles.description}>
-                История шагов и серии выполнения цели появятся
-                после подключения сбора активности.
-              </Text>
-            </View>
+            <ActivitySteps key={profile.id} userId={profile.id} detailed />
           ) : null}
 
           {!loading && profile && tab === 'profile' ? (
@@ -803,9 +803,12 @@ export default function HomeScreen() {
                 Браслетов: {bracelets.length}
               </Text>
 
+              <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.button}>
+                <Text style={styles.buttonText}>Настройки аккаунта</Text>
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={logout}
+                onPress={() => void logoutByChoice()}
                 style={styles.button}
               >
                 <Text style={styles.buttonText}>Выйти</Text>
@@ -840,224 +843,6 @@ export default function HomeScreen() {
         </View>
       </View>
     </SafeAreaView>
-  );
-}
-
-const DEFAULT_STEP_GOAL = 10000;
-const DEMO_STEPS = 4200;
-
-function parseStepGoal(value: string): number | null {
-  if (!/^[0-9]+$/.test(value)) return null;
-  const goal = Number(value);
-  return goal >= 1 && goal <= 100000 ? goal : null;
-}
-
-function DailySteps({ userId }: { userId: number }) {
-  const storageKey = `smarthealth_step_goal_${userId}`;
-  const isIOS = Platform.OS === 'ios';
-  const isWeb = Platform.OS === 'web';
-
-  const [goal, setGoal] = useState(DEFAULT_STEP_GOAL);
-  const [draft, setDraft] = useState(String(DEFAULT_STEP_GOAL));
-  const [feedback, setFeedback] = useState('');
-  const [demo, setDemo] = useState(false);
-  const [phoneSteps, setPhoneSteps] = useState<number | null>(null);
-  const [connected, setConnected] = useState(false);
-  const [requesting, setRequesting] = useState(false);
-  const [motionError, setMotionError] = useState('');
-
-  const steps = isIOS ? phoneSteps : demo ? DEMO_STEPS : null;
-  const progress = steps === null ? null : Math.floor((steps / goal) * 100);
-
-  useEffect(() => {
-    if (!isWeb) return;
-
-    try {
-      const saved = parseStepGoal(localStorage.getItem(storageKey) ?? '');
-      if (saved !== null) {
-        setGoal(saved);
-        setDraft(String(saved));
-      }
-    } catch {
-      // Оставляем стандартную цель, если хранилище недоступно.
-    }
-  }, [isWeb, storageKey]);
-
-  useEffect(() => {
-    if (!isIOS || requesting) return;
-
-    let active = true;
-    let busy = false;
-
-    async function refreshSteps() {
-      if (
-        busy ||
-        AppState.currentState === 'background' ||
-        AppState.currentState === 'inactive'
-      ) {
-        return;
-      }
-
-      busy = true;
-      try {
-        const permission = await Pedometer.getPermissionsAsync();
-        if (!active) return;
-
-        setConnected(permission.granted);
-        if (!permission.granted) {
-          setPhoneSteps(null);
-          return;
-        }
-
-        const now = new Date();
-        const midnight = new Date(now);
-        midnight.setHours(0, 0, 0, 0);
-
-        const result = await Pedometer.getStepCountAsync(midnight, now);
-        if (active) {
-          setPhoneSteps(result.steps);
-          setMotionError('');
-        }
-      } catch {
-        if (active) {
-          setPhoneSteps(null);
-          setMotionError('Не удалось получить шаги с iPhone.');
-        }
-      } finally {
-        busy = false;
-      }
-    }
-
-    void refreshSteps();
-    const timer = setInterval(() => void refreshSteps(), 10_000);
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refreshSteps();
-    });
-
-    return () => {
-      active = false;
-      clearInterval(timer);
-      subscription.remove();
-    };
-  }, [isIOS, requesting]);
-
-  async function connectPedometer() {
-    setRequesting(true);
-    setMotionError('');
-
-    try {
-      if (!(await Pedometer.isAvailableAsync())) {
-        setMotionError('Шагомер недоступен на этом устройстве.');
-        return;
-      }
-
-      const permission = await Pedometer.requestPermissionsAsync();
-      if (!permission.granted) {
-        setMotionError('Разреши доступ к движению в настройках iPhone.');
-      }
-    } catch {
-      setMotionError('Не удалось подключить шагомер.');
-    } finally {
-      setRequesting(false);
-    }
-  }
-
-  function saveGoal() {
-    const next = parseStepGoal(draft.trim());
-    if (next === null) {
-      setFeedback('Введи целое число от 1 до 100 000.');
-      return;
-    }
-
-    setGoal(next);
-    setDraft(String(next));
-
-    if (isWeb) {
-      try {
-        localStorage.setItem(storageKey, String(next));
-        setFeedback('Цель сохранена в этом браузере.');
-        return;
-      } catch {
-        // Цель останется доступной до закрытия экрана.
-      }
-    }
-
-    setFeedback('Цель изменена на время работы экрана.');
-  }
-
-  return (
-    <View style={styles.card}>
-      <Text style={styles.sectionTitle}>Активность сегодня</Text>
-      <Text style={styles.description}>Шаги: {steps ?? 'нет данных'}</Text>
-      <Text style={styles.description}>Дневная цель: {goal} шагов</Text>
-      <Text style={styles.description}>
-        Прогресс: {progress === null ? 'нет данных' : `${progress}%`}
-      </Text>
-
-      <Text style={styles.note}>
-        {isIOS
-          ? 'Источник: шагомер iPhone.'
-          : demo
-            ? 'Источник: тестовые данные.'
-            : 'Для подсчёта шагов нужна версия приложения для iPhone.'}
-      </Text>
-
-      {isIOS && !connected ? (
-        <Pressable
-          accessibilityRole="button"
-          disabled={requesting}
-          onPress={() => void connectPedometer()}
-          style={styles.button}
-        >
-          <Text style={styles.buttonText}>
-            {requesting ? 'Подключаем…' : 'Подключить шагомер'}
-          </Text>
-        </Pressable>
-      ) : null}
-
-      {isIOS && motionError ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {motionError}
-        </Text>
-      ) : null}
-
-      {!isIOS ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setDemo((previous) => !previous)}
-        >
-          <Text style={styles.link}>
-            {demo ? 'Скрыть пример' : 'Показать пример'}
-          </Text>
-        </Pressable>
-      ) : null}
-
-      <TextInput
-        accessibilityLabel="Новая дневная цель в шагах"
-        keyboardType="number-pad"
-        maxLength={6}
-        value={draft}
-        onChangeText={(value) => {
-          setDraft(value);
-          setFeedback('');
-        }}
-        style={styles.input}
-      />
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={saveGoal}
-        style={styles.button}
-      >
-        <Text style={styles.buttonText}>Сохранить цель</Text>
-      </Pressable>
-
-      {feedback ? (
-        <Text accessibilityRole="alert" style={styles.note}>
-          {feedback}
-        </Text>
-      ) : null}
-    </View>
   );
 }
 

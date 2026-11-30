@@ -16,7 +16,10 @@ services:
       retries: 20
 
   api:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_GOOGLE_WEB_CLIENT_ID: ${GOOGLE_WEB_CLIENT_ID:-}
     env_file:
       - .env
     environment:

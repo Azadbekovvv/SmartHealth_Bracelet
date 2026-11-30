@@ -43,7 +43,7 @@ def record_measurement(
     ),
     db: Session = Depends(get_db),
 ):
-    bracelet = db.get(Bracelet, bracelet_id)
+    bracelet = db.get(Bracelet, bracelet_id, with_for_update=True)
 
     provided_hash = hashlib.sha256(
         (device_key or "").encode("utf-8")

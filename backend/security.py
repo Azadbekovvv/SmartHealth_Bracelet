@@ -64,19 +64,6 @@ def create_access_token(
         SECRET_KEY,
         algorithm=ALGORITHM,
     )
-    now = datetime.now(timezone.utc)
-
-    payload = {
-        "sub": str(user_id),
-        "iat": now,
-        "exp": now + timedelta(minutes=TOKEN_EXPIRE_MINUTES),
-    }
-
-    return jwt.encode(
-        payload,
-        SECRET_KEY,
-        algorithm=ALGORITHM,
-    )
 
 
 def get_current_user(
@@ -99,7 +86,7 @@ def get_current_user(
             credentials.credentials,
             SECRET_KEY,
             algorithms=[ALGORITHM],
-            options={"require": ["sub", "iat", "exp"]},
+            options={"require": ["sub", "iat", "exp", "ver"]},
         )
 
         user_id = int(payload["sub"])

@@ -23,6 +23,8 @@ export default function RegisterScreen() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [created, setCreated] = useState(false);
+    const [confirmationRequested, setConfirmationRequested] = useState(false);
+    const [code, setCode] = useState('');
     const submitting = useRef(false);
 
     async function handleRegister() {
@@ -44,6 +46,10 @@ export default function RegisterScreen() {
             setError('Пароли не совпадают.');
             return;
         }
+        if (confirmationRequested && !/^[0-9]{6}$/.test(code)) {
+            setError('Введи шестизначный код из письма.');
+            return;
+        }
 
         submitting.current = true;
         setLoading(true);
@@ -52,24 +58,17 @@ export default function RegisterScreen() {
         const timeout = setTimeout(() => controller.abort(), 90_000);
 
         try {
-            const response = await fetch(`${API_URL}/auth/register`, {
+            const endpoint = confirmationRequested ? '/auth/register/confirm' : '/auth/register';
+            const response = await fetch(API_URL + endpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({
-                    name: name.trim(),
-                    email: email.trim(),
-                    password,
-                }),
+                body: JSON.stringify(confirmationRequested
+                    ? { email: email.trim(), password, code }
+                    : { name: name.trim(), email: email.trim(), password }),
                 signal: controller.signal,
             });
-
-            if (response.status === 409) {
-                throw new Error(
-                    'Этот email уже зарегистрирован. Перейди ко входу.',
-                );
-            }
 
             if (response.status === 422) {
                 throw new Error(
@@ -78,7 +77,13 @@ export default function RegisterScreen() {
             }
 
             if (!response.ok) {
-                throw new Error(`Ошибка регистрации: ${response.status}.`);
+                const body = await response.json().catch(() => null);
+                throw new Error(typeof body?.detail === 'string' ? body.detail : 'Не удалось завершить регистрацию.');
+            }
+
+            if (!confirmationRequested && response.status === 202) {
+                setConfirmationRequested(true);
+                return;
             }
 
             setPassword('');
@@ -147,7 +152,7 @@ export default function RegisterScreen() {
                                     textContentType="name"
                                     value={name}
                                     onChangeText={setName}
-                                    editable={!loading}
+                                    editable={!loading && !confirmationRequested}
                                 />
 
                                 <Text style={styles.label}>Email</Text>
@@ -163,7 +168,7 @@ export default function RegisterScreen() {
                                     textContentType="emailAddress"
                                     value={email}
                                     onChangeText={setEmail}
-                                    editable={!loading}
+                                    editable={!loading && !confirmationRequested}
                                 />
 
                                 <Text style={styles.label}>Пароль</Text>
@@ -206,6 +211,16 @@ export default function RegisterScreen() {
                                     </Text>
                                 ) : null}
 
+                                {confirmationRequested && <>
+                                    <Text style={styles.description}>Если регистрация доступна, придёт шестизначный код. Он действует 10 минут.</Text>
+                                    <TextInput accessibilityLabel="Код из письма" value={code} onChangeText={setCode}
+                                        keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode"
+                                        maxLength={6} editable={!loading} placeholder="Шестизначный код" style={styles.input} />
+                                    <Pressable accessibilityRole="button" disabled={loading} onPress={() => {
+                                        setCode(''); setConfirmationRequested(false); setError('');
+                                    }}><Text style={styles.link}>Запросить новый код</Text></Pressable>
+                                </>}
+
                                 <Pressable
                                     accessibilityRole="button"
                                     disabled={loading}
@@ -218,7 +233,7 @@ export default function RegisterScreen() {
                                     {loading ? (
                                         <ActivityIndicator color="#FFFFFF" />
                                     ) : (
-                                        <Text style={styles.buttonText}>Создать аккаунт</Text>
+                                        <Text style={styles.buttonText}>{confirmationRequested ? 'Подтвердить email' : 'Получить код регистрации'}</Text>
                                     )}
                                 </Pressable>
 

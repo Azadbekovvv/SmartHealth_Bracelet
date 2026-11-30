@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { API_URL, saveToken } from '../session';
+import GoogleButton from '../components/google-button';
 
 
 
@@ -229,6 +230,16 @@ export default function LoginScreen() {
                                             : 'Показать пароль'}
                                     </Text>
                                 </Pressable>
+
+                                {!loading && <GoogleButton onToken={async (token) => {
+                                    const response = await fetch(API_URL + '/auth/me', {
+                                        headers: { Authorization: 'Bearer ' + token },
+                                    });
+                                    if (!response.ok) throw new Error('Не удалось загрузить профиль.');
+                                    saveToken(token);
+                                    setPassword('');
+                                    router.replace('/');
+                                }} />}
 
                                 <Link
                                     href="/forgot-password"

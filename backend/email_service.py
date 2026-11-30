@@ -6,7 +6,7 @@ import httpx
 BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
 
 
-def send_reset_email(email: str, code: str) -> None:
+def send_email(email: str, subject: str, content: str) -> None:
     headers = {
         "api-key": os.environ["BREVO_API_KEY"],
         "accept": "application/json",
@@ -19,8 +19,21 @@ def send_reset_email(email: str, code: str) -> None:
             "email": os.environ["BREVO_SENDER_EMAIL"],
         },
         "to": [{"email": email}],
-        "subject": "SmartHealth — Восстановление пароля",
-        "htmlContent": f"""
+        "subject": subject,
+        "htmlContent": content,
+    }
+
+    response = httpx.post(
+        BREVO_API_URL,
+        headers=headers,
+        json=payload,
+        timeout=15.0,
+    )
+    response.raise_for_status()
+
+
+def send_reset_email(email: str, code: str) -> None:
+    content = f"""
         <div style="background:#F3F7F6;padding:30px;
                     font-family:Arial,sans-serif;">
             <div style="max-width:480px;margin:auto;
@@ -62,14 +75,5 @@ def send_reset_email(email: str, code: str) -> None:
                 </p>
             </div>
         </div>
-        """,
-    }
-
-    response = httpx.post(
-        BREVO_API_URL,
-        headers=headers,
-        json=payload,
-        timeout=15.0,
-    )
-
-    response.raise_for_status()
+        """
+    send_email(email, "SmartHealth — Восстановление пароля", content)

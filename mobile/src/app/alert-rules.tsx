@@ -119,10 +119,7 @@ export default function AlertRulesScreen() {
     }
 
     useEffect(() => {
-        if (!validId) {
-            setLoading(false);
-            return;
-        }
+        if (!validId) return;
 
         const token = getToken();
 
@@ -185,7 +182,7 @@ export default function AlertRulesScreen() {
             }
         }
 
-        void load();
+        queueMicrotask(() => { if (active) void load(); });
 
         return () => {
             active = false;

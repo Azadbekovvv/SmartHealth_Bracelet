@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Activity, Eye, EyeOff, ShieldCheck } from 'lucide-react'
 import './App.css'
 import BraceletsPage from './pages/BraceletsPage'
+import GoogleButton, { GOOGLE_CLIENT_ID } from './pages/GoogleButton'
+import PasswordRecovery from './pages/PasswordRecovery'
 
 const API_URL = (
   import.meta.env.VITE_API_BASE_URL ||
@@ -29,6 +31,36 @@ function App() {
   const [success, setSuccess] = useState('')
   const [user, setUser] = useState<User | null>(null)
   const [accessToken, setAccessToken] = useState('')
+  const [recovering, setRecovering] = useState(false)
+  const [linkPassword, setLinkPassword] = useState('')
+  const [confirmationRequested, setConfirmationRequested] = useState(false)
+  const [signupCode, setSignupCode] = useState('')
+  const logout = useCallback(() => {
+    setUser(null)
+    setAccessToken('')
+    setPassword('')
+    setConfirmPassword('')
+    setShowPassword(false)
+    setError('')
+    setSuccess('')
+    setLinkPassword('')
+    setMode('login')
+  }, [])
+  useEffect(() => {
+    if (!accessToken) return
+    try {
+      const encoded = accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+      const payload = JSON.parse(window.atob(encoded))
+      if (typeof payload.exp !== 'number') return
+      const timeout = window.setTimeout(() => {
+        logout()
+        setError('Сессия истекла. Войди снова.')
+      }, Math.max(0, payload.exp * 1000 - Date.now()))
+      return () => window.clearTimeout(timeout)
+    } catch {
+      return
+    }
+  }, [accessToken, logout])
 
   const isRegister = mode === 'register'
 
@@ -39,6 +71,20 @@ function App() {
     setShowPassword(false)
     setError('')
     setSuccess('')
+    setConfirmationRequested(false)
+    setSignupCode('')
+  }
+
+  async function applySession(token: string) {
+    const profileResponse = await fetch(`${API_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!profileResponse.ok) throw new Error('Не удалось получить профиль пользователя.')
+    setUser(await profileResponse.json())
+    setAccessToken(token)
+    setPassword('')
+    setConfirmPassword('')
+    setShowPassword(false)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -70,25 +116,18 @@ function App() {
 
     try {
       if (isRegister) {
-        const response = await fetch(`${API_URL}/auth/register`, {
+        const endpoint = confirmationRequested ? '/auth/register/confirm' : '/auth/register'
+        const response = await fetch(API_URL + endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({
-            name: name.trim(),
-            email: email.trim(),
-            password,
-          }),
+          body: JSON.stringify(confirmationRequested
+            ? { email: email.trim(), password, code: signupCode }
+            : { name: name.trim(), email: email.trim(), password }),
         })
 
         if (!response.ok) {
-          if (response.status === 409) {
-            throw new Error(
-              'Аккаунт с этим email уже существует. Перейди ко входу.',
-            )
-          }
-
           if (response.status === 422) {
             throw new Error(
               'Проверь имя, формат email и требования к паролю.',
@@ -104,7 +143,14 @@ function App() {
           )
         }
 
+        if (!confirmationRequested && response.status === 202) {
+          setConfirmationRequested(true)
+          setSuccess('Если регистрация доступна, придёт код. Введи его в течение 10 минут.')
+          return
+        }
         setMode('login')
+        setConfirmationRequested(false)
+        setSignupCode('')
         setPassword('')
         setConfirmPassword('')
         setShowPassword(false)
@@ -144,23 +190,7 @@ function App() {
         throw new Error('Сервер не вернул токен доступа.')
       }
 
-      const profileResponse = await fetch(`${API_URL}/auth/me`, {
-        headers: {
-          Authorization: `Bearer ${tokenData.access_token}`,
-        },
-      })
-
-      if (!profileResponse.ok) {
-        throw new Error('Не удалось получить профиль пользователя.')
-      }
-
-      const profile: User = await profileResponse.json()
-
-      setAccessToken(tokenData.access_token)
-      setUser(profile)
-      setPassword('')
-      setConfirmPassword('')
-      setShowPassword(false)
+      await applySession(tokenData.access_token)
     } catch (err) {
       setError(
         err instanceof TypeError
@@ -179,16 +209,21 @@ function App() {
       <BraceletsPage
         token={accessToken}
         userName={user.name}
-        onLogout={() => {
-          setUser(null)
-          setAccessToken('')
-          setPassword('')
-          setConfirmPassword('')
-          setShowPassword(false)
-          setError('')
-          setSuccess('')
-          setMode('login')
-        }}
+        onName={(name) => setUser((current) => current ? { ...current, name } : null)}
+        accountPanel={GOOGLE_CLIENT_ID && (
+          <details className="account-panel" onToggle={(event) => {
+            if (!event.currentTarget.open) setLinkPassword('')
+          }}>
+            <summary>Привязать аккаунт Google</summary>
+            <label htmlFor="link-password">Текущий пароль SmartHealth</label>
+            <input id="link-password" type="password" autoComplete="current-password"
+              value={linkPassword} onChange={(event) => setLinkPassword(event.target.value)} maxLength={128} />
+            {linkPassword && (
+              <GoogleButton apiUrl={API_URL} token={accessToken} password={linkPassword} />
+            )}
+          </details>
+        )}
+        onLogout={logout}
       />
     )
   }
@@ -235,6 +270,15 @@ function App() {
         <div className="login-card">
           <span className="form-label">ЛИЧНЫЙ КАБИНЕТ</span>
 
+          {recovering ? (
+            <PasswordRecovery apiUrl={API_URL} initialEmail={email} onBack={(address, changed) => {
+              setEmail(address)
+              setRecovering(false)
+              setError('')
+              setSuccess(changed ? 'Пароль изменён. Войди с новым паролем.' : '')
+            }} />
+          ) : (
+          <>
           <h2>
             {isRegister ? 'Создать аккаунт' : 'С возвращением'}
           </h2>
@@ -256,7 +300,7 @@ function App() {
                   autoComplete="name"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  disabled={loading}
+                  disabled={loading || confirmationRequested}
                   required
                 />
               </>
@@ -270,7 +314,7 @@ function App() {
               autoComplete="username"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              disabled={loading}
+              disabled={loading || confirmationRequested}
               required
             />
 
@@ -327,6 +371,21 @@ function App() {
               </>
             )}
 
+            {isRegister && confirmationRequested && (
+              <>
+                <label htmlFor="signup-code">Код из письма</label>
+                <input id="signup-code" inputMode="numeric" autoComplete="one-time-code"
+                  pattern="[0-9]{6}" maxLength={6} required value={signupCode}
+                  onChange={(event) => setSignupCode(event.target.value)} disabled={loading} />
+                <button className="secondary-button" type="button" disabled={loading} onClick={() => {
+                  setConfirmationRequested(false)
+                  setSignupCode('')
+                  setSuccess('')
+                  setError('')
+                }}>Запросить новый код</button>
+              </>
+            )}
+
             {error && (
               <div className="error-message" role="alert">
                 {error}
@@ -347,10 +406,18 @@ function App() {
               {loading
                 ? 'Отправляем…'
                 : isRegister
-                  ? 'Создать аккаунт'
+                  ? confirmationRequested ? 'Подтвердить email' : 'Получить код регистрации'
                   : 'Войти в аккаунт'}
             </button>
           </form>
+
+          {!isRegister && (
+            <button className="secondary-button" type="button" disabled={loading} onClick={() => {
+              setPassword('')
+              setRecovering(true)
+            }}>Забыли пароль?</button>
+          )}
+          {GOOGLE_CLIENT_ID && <GoogleButton apiUrl={API_URL} onToken={applySession} />}
 
           <div className="auth-switch">
             <span>
@@ -375,6 +442,8 @@ function App() {
                 : 'Войди с email и паролем своего аккаунта.'}
             </span>
           </div>
+          </>
+          )}
         </div>
       </section>
     </main>

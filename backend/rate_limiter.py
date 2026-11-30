@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import math
 import os
+from ipaddress import ip_address
 
 from datetime import datetime, timedelta, timezone
 
@@ -34,7 +35,11 @@ def get_client_ip(request: Request) -> str:
     if request.client is None:
         return "unknown"
 
-    return request.client.host
+    try:
+        address = ip_address(request.client.host)
+    except ValueError:
+        return "unknown"
+    return str(getattr(address, "ipv4_mapped", None) or address)
 
 
 def check_rate_limit(
@@ -98,7 +103,7 @@ def check_rate_limit(
                 1,
                 math.ceil(
                     (
-                        record.expires_at
+                        (record.expires_at if record else now)
                         - datetime.now(timezone.utc)
                     ).total_seconds()
                 ),

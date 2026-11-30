@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import BiometricGate from '../components/biometric-gate';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -19,6 +20,7 @@ export default function RootLayout() {
           },
         }}
       />
+      <BiometricGate />
     </>
   );
 }

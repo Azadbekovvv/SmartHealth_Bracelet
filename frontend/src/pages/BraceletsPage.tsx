@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { Activity, Watch, LogOut } from 'lucide-react'
 import MeasurementsPanel from './MeasurementsPanel'
 import NotificationsPanel from './NotificationsPanel'
 import LocationPanel from './LocationPanel'
 import AlertRulesPanel from './AlertRulesPanel'
+import WellnessPanel from './WellnessPanel'
 
 type Bracelet = {
     id: number
@@ -16,6 +17,8 @@ type Bracelet = {
 type Props = {
     token: string
     userName: string
+    accountPanel?: ReactNode
+    onName: (name: string) => void
     onLogout: () => void
 }
 
@@ -29,6 +32,8 @@ const API_URL = (
 export default function BraceletsPage({
     token,
     userName,
+    accountPanel,
+    onName,
     onLogout,
 }: Props) {
     const [bracelets, setBracelets] = useState<Bracelet[]>([])
@@ -42,6 +47,22 @@ export default function BraceletsPage({
     const [createdKey, setCreatedKey] = useState('')
     const [selectedBraceletId, setSelectedBraceletId] =
         useState<number | null>(null)
+
+    const wellnessApi = useCallback(async <T,>(path: string, method = 'GET', data?: object): Promise<T> => {
+        const response = await fetch(API_URL + path, {
+            method,
+            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: data ? JSON.stringify(data) : undefined,
+        })
+        if (response.status === 401) {
+            onLogout()
+            throw new Error('Сессия истекла. Войди снова.')
+        }
+        if (response.status === 204) return undefined as T
+        const body = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(typeof body?.detail === 'string' ? body.detail : 'Не удалось выполнить запрос.')
+        return body as T
+    }, [token, onLogout])
 
     useEffect(() => {
         const controller = new AbortController()
@@ -59,7 +80,8 @@ export default function BraceletsPage({
                 })
 
                 if (response.status === 401) {
-                    throw new Error('Сеанс истёк. Выйди и войди снова.')
+                    onLogout()
+                    return
                 }
 
                 if (!response.ok) {
@@ -97,7 +119,7 @@ export default function BraceletsPage({
         void loadBracelets()
 
         return () => controller.abort()
-    }, [token, reload])
+    }, [token, reload, onLogout])
 
     async function handleCreate(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
@@ -188,6 +210,9 @@ export default function BraceletsPage({
                 <p className="form-description">
                     Здесь находятся браслеты, привязанные к твоему аккаунту.
                 </p>
+
+                {accountPanel}
+                <WellnessPanel api={wellnessApi} onName={onName} onLogout={onLogout} />
 
                 <div className="section-heading">
                     <h2>Мои браслеты</h2>

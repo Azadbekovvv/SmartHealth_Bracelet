@@ -4,7 +4,6 @@ from uuid import uuid4
 
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -43,7 +42,7 @@ def create_test_bracelet(
 
     bracelet = Bracelet(
         user_id=current_user.id,
-        serial_number=f"TEST-{uuid4().hex}",
+        serial_number=f"SH-{uuid4().hex}",
         name=data.name,
         device_key_hash=device_key_hash,
     )
