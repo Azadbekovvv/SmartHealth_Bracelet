@@ -70,69 +70,15 @@ SmartHealth_Bracelet/
 
 ## Установка и запуск
 
-### 1. Клонирование репозитория
-
-```bash
-git clone <repository-url>
-cd SmartHealth_Bracelet
-```
-
-### 2. Создание виртуального окружения
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-### 3. Установка зависимостей
-
-```bash
-python3 -m pip install -r requirements.txt
-```
-
-### 4. Настройка переменных окружения
-
-Создайте файл `.env` в корневой директории проекта:
-
-```env
-DB_USER=your_db_user
-DB_PASSWORD=your_db_password
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=smarthealth
-JWT_SECRET=your_secure_secret_key
-```
-
-Укажите собственные параметры подключения к базе данных и секретный ключ.
-
-### 5. Запуск приложения
-
-```bash
-uvicorn backend.main:app --reload
-```
-
-После запуска документация API будет доступна по адресам:
-
-- Swagger UI: http://127.0.0.1:8000/docs
-- ReDoc: http://127.0.0.1:8000/redoc
+Параметры локальной PostgreSQL, команды для Windows и инструкции для OAuth, Expo, push и SOS приведены в [SETUP.md](SETUP.md). Сборка и стендовые проверки описаны в [firmware/README.md](firmware/README.md).
 
 ## Тестирование
 
-Для запуска автоматизированных тестов выполните:
-
-```bash
-python3 -m pytest -v
-```
-
-Для запуска тестов с проверкой покрытия кода:
-
-```bash
-python3 -m pytest --cov=backend --cov-report=term-missing
-```
+Для локального набора backend-тестов используйте `python -B -m pytest -q`. Команда `python -B -m scripts.check_postgresql` создаёт отдельную PostgreSQL, проверяет миграции и запускает набор с интеграционными тестами. Клиентские проверки приведены в [SETUP.md](SETUP.md#тесты).
 
 ## Статус разработки
 
-Проект находится в активной разработке. В настоящее время ведётся работа над backend-функциональностью, автоматизированным тестированием и улучшением стабильности системы.
+Локальная версия включает Google Sign-In при настроенных Client ID, историю шагов и Streak, качество воздуха, справочный помощник, настройки и API подписанных BLE-событий. Веб-клиенты используют существующие данные и палитру SmartHealth. Нативные функции требуют development build и проверки на физических устройствах. Проект остаётся прототипом. Состояние тестов и внешних интеграций описано в [PROGRESS.md](PROGRESS.md), открытые задачи — в [TASKS.md](TASKS.md).
 
 ## Команда
 
