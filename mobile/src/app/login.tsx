@@ -12,9 +12,11 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { saveToken } from '../session';
+import { homeHref } from '../main-navigation';
+import { API_URL, saveToken } from '../session';
+import GoogleButton from '../components/google-button';
 
-const API_URL = 'https://smarthealth-bracelet.onrender.com';
+
 
 type Profile = {
     id: number;
@@ -102,7 +104,7 @@ export default function LoginScreen() {
             saveToken(data.access_token);
             setPassword('');
             setShowPassword(false);
-            router.replace('/');
+            router.replace(homeHref);
         } catch (err) {
             if (controller.signal.aborted) {
                 setError('Сервер долго не отвечает. Попробуй ещё раз.');
@@ -230,6 +232,23 @@ export default function LoginScreen() {
                                     </Text>
                                 </Pressable>
 
+                                {!loading && <GoogleButton onToken={async (token) => {
+                                    const response = await fetch(API_URL + '/auth/me', {
+                                        headers: { Authorization: 'Bearer ' + token },
+                                    });
+                                    if (!response.ok) throw new Error('Не удалось загрузить профиль.');
+                                    saveToken(token);
+                                    setPassword('');
+                                    router.replace(homeHref);
+                                }} />}
+
+                                <Link
+                                    href="/forgot-password"
+                                    style={styles.forgotLink}
+                                >
+                                    Забыли пароль?
+                                </Link>
+
                                 {error ? (
                                     <Text
                                         accessibilityRole="alert"
@@ -341,6 +360,14 @@ const styles = StyleSheet.create({
         color: '#087F70',
         fontWeight: '600',
         fontSize: 13,
+    },
+    forgotLink: {
+        color: '#087F70',
+        fontWeight: '600',
+        fontSize: 13,
+        textAlign: 'right',
+        paddingVertical: 10,
+        marginBottom: 8,
     },
     registerLink: {
         color: '#087F70',

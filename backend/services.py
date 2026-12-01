@@ -3,7 +3,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.models import AlertRule, Measurement, Notification
+from backend.models import AlertRule, Measurement
+from backend.event_notifications import add_notification
 
 
 def create_measurement_notifications(
@@ -23,6 +24,12 @@ def create_measurement_notifications(
 
     rules = db.scalars(statement).all()
     now = datetime.now(timezone.utc)
+    if measurement.battery_level is not None and measurement.battery_level <= 20:
+        add_notification(
+            db, user_id, "battery", "Низкий заряд браслета.",
+            bracelet_id=measurement.bracelet_id,
+            event_key=f"battery:{measurement.bracelet_id}:{now.date()}",
+        )
 
     labels = {
         "heart_rate": "Пульс",
@@ -64,16 +71,11 @@ def create_measurement_notifications(
         direction = "ниже" if too_low else "выше"
         boundary = rule.min_value if too_low else rule.max_value
 
-        notification = Notification(
-            user_id=user_id,
+        add_notification(
+            db, user_id, "measurement_alerts",
+            f"{labels[rule.metric]}: {value:g} — {direction} установленной границы {boundary:g}.",
             bracelet_id=measurement.bracelet_id,
             measurement_id=measurement.id,
             alert_rule_id=rule.id,
-            message=(
-                f"{labels[rule.metric]}: {value:g} — "
-                f"{direction} установленной границы {boundary:g}."
-            ),
         )
-
-        db.add(notification)
         rule.last_triggered_at = now

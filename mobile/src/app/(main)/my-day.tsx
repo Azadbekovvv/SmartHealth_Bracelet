@@ -1,0 +1,222 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { categories, priorities, changeDay, dailyTotals, displayDay, durationText, makeTimer, secondsLeft } from '../../../../shared/planner';
+import type { Category, Content, Day, Entry, Overview, Priority } from '../../../../shared/planner';
+import { mainScreenStyles } from '../../components/main-screen-styles';
+import { WellnessButton, WellnessInput, wellnessStyles as styles } from '../../components/wellness-ui';
+import { messageOf, wellnessApi } from '../../wellness-api';
+
+const sections = ['Задачи', 'Привычки', 'Focus Timer', 'Дневник', 'Итоги дня', 'Обзоры'] as const;
+type Section = typeof sections[number];
+
+export default function MyDayScreen() {
+  const [day, setDay] = useState<Day>();
+  const [selected, setSelected] = useState<string>();
+  const [section, setSection] = useState<Section>('Задачи');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const locked = useRef(false);
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [editing, setEditing] = useState<Entry>();
+  const [confirm, setConfirm] = useState<number>();
+  const [category, setCategory] = useState<Category>('work');
+  const [priority, setPriority] = useState<Priority>('normal');
+  const [score, setScore] = useState(3);
+  const [work, setWork] = useState('25');
+  const [rest, setRest] = useState('5');
+  const [timer, setTimer] = useState(makeTimer);
+  const [now, setNow] = useState(Date.now);
+  const [period, setPeriod] = useState<'week' | 'month'>('week');
+  const [overview, setOverview] = useState<Overview>();
+  const [consent, setConsent] = useState(false);
+  const [review, setReview] = useState('');
+  const dateQuery = selected ? '?day=' + selected : '';
+  const load = useCallback(async () => setDay(await wellnessApi<Day>('/planner/day' + dateQuery)), [dateQuery]);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    void wellnessApi<Day>('/planner/day' + dateQuery).then((result) => { if (active) setDay(result); })
+      .catch((reason: unknown) => { if (active) setError(messageOf(reason)); });
+    return () => { active = false; };
+  }, [dateQuery]));
+  useEffect(() => {
+    if (section !== 'Обзоры') return;
+    let active = true;
+    void wellnessApi<Overview>('/planner/overview?period=' + period + (selected ? '&end=' + selected : ''))
+      .then((result) => { if (active) setOverview(result); }).catch((reason: unknown) => { if (active) setError(messageOf(reason)); });
+    return () => { active = false; };
+  }, [section, period, selected]);
+  useEffect(() => {
+    if (timer.ends === null) return;
+    const interval = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(interval);
+  }, [timer.ends]);
+  const view = selected && selected !== day?.day ? undefined : day;
+  const shownDate = selected ?? day?.day;
+  const { tasks, completed, focus, habits } = dailyTotals(view);
+  const left = secondsLeft(timer, now);
+
+  async function run(action: () => Promise<void>, refresh = true) {
+    if (locked.current) return;
+    locked.current = true; setBusy(true); setError('');
+    try { await action(); if (refresh) await load(); } catch (reason) { setError(messageOf(reason)); }
+    finally { setBusy(false); locked.current = false; }
+  }
+  async function save(content: Content, entry?: Entry, writeDay = view?.day) {
+    if (!writeDay) return;
+    await wellnessApi(entry ? '/planner/entries/' + entry.id : '/planner/entries', entry ? 'PUT' : 'POST',
+      { day: writeDay, data: content, ...(entry ? { version: entry.version } : {}) });
+  }
+  function resetEditor() { setEditing(undefined); setTitle(''); setText(''); setConfirm(undefined); setError(''); }
+  function changeDate(value: string) { resetEditor(); setSelected(value); setOverview(undefined); setReview(''); setConsent(false); }
+  function edit(entry: Entry) {
+    setEditing(entry);
+    if (entry.data.kind === 'task') {
+      setTitle(entry.data.title); setPriority(entry.data.priority); setCategory(entry.data.category);
+    } else if (entry.data.kind === 'journal') setText(entry.data.text);
+  }
+  function finishTimer() {
+    if (!view) return;
+    const current = secondsLeft(timer, Date.now());
+    const elapsed = Math.max(0, timer.duration - current);
+    const minutes = Number(timer.phase === 'work' ? rest : work);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 120) {
+      setError('Укажи длительность от 1 до 120 минут.'); return;
+    }
+    void run(async () => {
+      if (timer.phase === 'work' && elapsed > 0) await save({ kind: 'focus', category, seconds: elapsed }, undefined, view.today);
+      setTimer(makeTimer(timer.phase !== 'work', minutes));
+    });
+  }
+  return <SafeAreaView style={mainScreenStyles.safeArea} edges={['top', 'left', 'right']}>
+    <KeyboardAvoidingView style={mainScreenStyles.column} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.shell} keyboardShouldPersistTaps="handled">
+        <Text accessibilityRole="header" style={styles.heading}>Мой день</Text>
+        <View style={[styles.card, { backgroundColor: '#BDECE2' }]}>
+          <Text style={styles.title}>{shownDate ? displayDay(shownDate) : 'Загружаем дату…'}</Text>
+          <View style={styles.row}>
+            <WellnessButton quiet title="← Предыдущий день" disabled={!view || busy} onPress={() => view && changeDate(changeDay(view.day, -1))} />
+            <WellnessButton quiet title="Следующий день →" disabled={!view || busy} onPress={() => view && changeDate(changeDay(view.day, 1))} />
+            {day && <WellnessButton quiet title="Сегодня" disabled={busy} onPress={() => changeDate(day.today)} />}
+          </View>
+          <Text style={styles.text}>Задачи выполнены · {completed} из {tasks.length}</Text>
+          <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: Math.max(1, tasks.length), now: completed }}
+            style={{ backgroundColor: '#FFFFFF', borderRadius: 6, height: 8 }}>
+            <View style={{ backgroundColor: '#115E59', borderRadius: 6, height: 8, width: (tasks.length ? completed * 100 / tasks.length : 0) + '%' }} />
+          </View>
+        </View>
+        <View style={styles.row}>{sections.map((name) => <WellnessButton key={name} quiet={section !== name} disabled={busy}
+          title={name} onPress={() => { resetEditor(); setSection(name); }} />)}</View>
+        {!view && !error && <Text style={styles.note}>Загружаем день…</Text>}
+        {!!error && <View style={styles.card}><Text accessibilityRole="alert" style={styles.error}>{error}</Text>
+          <WellnessButton quiet title="Обновить данные" disabled={busy} onPress={() => void run(load, false)} /></View>}
+        {view && <View style={styles.card}>
+          <Text style={styles.title}>{section}</Text>
+          {section === 'Задачи' && <>
+            {tasks.length === 0 && <Text style={styles.note}>На этот день задач пока нет.</Text>}
+            {tasks.map((entry) => {
+              const task = entry.data;
+              if (task.kind !== 'task') return null;
+              return <View key={entry.id} style={styles.card}>
+                <Text style={styles.text}>{task.title} · {priorities[task.priority]} приоритет</Text>
+                <View style={styles.row}>
+                  <WellnessButton quiet disabled={busy} title={task.completed ? 'Вернуть в задачи' : 'Отметить выполненной'}
+                    onPress={() => void run(() => save({ ...task, completed: !task.completed }, entry))} />
+                  <WellnessButton quiet disabled={busy} title="Редактировать" onPress={() => edit(entry)} />
+                  <WellnessButton quiet disabled={busy} title={confirm === entry.id ? 'Подтвердить удаление' : 'Удалить'} onPress={() => {
+                    if (confirm !== entry.id) { setConfirm(entry.id); return; }
+                    void run(async () => { await wellnessApi('/planner/entries/' + entry.id + '?version=' + entry.version, 'DELETE'); resetEditor(); });
+                  }} />
+                  {confirm === entry.id && <WellnessButton quiet title="Отмена" onPress={() => setConfirm(undefined)} />}
+                </View>
+              </View>;
+            })}
+            <WellnessInput accessibilityLabel="Название задачи" placeholder="Название задачи" maxLength={120} value={title} onChangeText={setTitle} />
+            <View style={styles.row}>{(Object.keys(priorities) as Priority[]).map((key) => <WellnessButton key={key}
+              title={priorities[key]} quiet={key !== priority} onPress={() => setPriority(key)} />)}</View>
+            <View style={styles.row}>{(Object.keys(categories) as Category[]).map((key) => <WellnessButton key={key}
+              title={categories[key]} quiet={key !== category} onPress={() => setCategory(key)} />)}</View>
+            <WellnessButton disabled={busy || !title.trim()} title={editing ? 'Сохранить задачу' : 'Добавить задачу'} onPress={() => void run(async () => {
+              await save({ kind: 'task', title, priority, category, completed: editing?.data.kind === 'task' && editing.data.completed }, editing);
+              resetEditor();
+            })} />
+          </>}
+          {section === 'Привычки' && <>
+            {view.habits.map((habit) => <View key={habit.id} style={styles.card}>
+              <Text style={styles.title}>{habit.title}</Text>
+              <Text style={styles.note}>Серия {habit.streak} дн. · Выполнение {habit.percent}% за последние 30 дней</Text>
+              <Text style={styles.note}>Календарь · {habit.calendar.map((date) => date.slice(5)).join(', ') || 'Отметок пока нет'}</Text>
+              <WellnessButton quiet title={habit.completed ? 'Снять отметку' : 'Отметить привычку'} disabled={busy || view.day > view.today}
+                onPress={() => void run(() => wellnessApi('/planner/habits/' + habit.id + '/days/' + view.day, 'PUT', { completed: !habit.completed }))} />
+            </View>)}
+            <WellnessInput accessibilityLabel="Название привычки" placeholder="Название привычки" value={title} maxLength={120} onChangeText={setTitle} />
+            <WellnessButton title="Добавить привычку" disabled={busy || !title.trim()} onPress={() => void run(async () => {
+              await save({ kind: 'habit', title, category: 'health' }); setTitle('');
+            })} />
+          </>}
+          {section === 'Focus Timer' && <>
+            <Text style={styles.heading}>{timer.phase === 'work' ? 'Фокус' : 'Перерыв'} · {durationText(left)}</Text>
+            <Text style={styles.note}>Фокус и перерыв в минутах</Text>
+            <View style={styles.row}>
+              <WellnessInput accessibilityLabel="Минуты фокуса" value={work} onChangeText={setWork} keyboardType="number-pad" maxLength={3} />
+              <WellnessInput accessibilityLabel="Минуты перерыва" value={rest} onChangeText={setRest} keyboardType="number-pad" maxLength={3} />
+              <WellnessButton title={timer.ends !== null && left > 0 ? 'Пауза' : left < timer.duration ? 'Продолжить' : 'Старт'}
+                disabled={busy || left === 0} onPress={() => {
+                  const instant = Date.now();
+                  if (timer.ends !== null) { setTimer({ ...timer, ends: null, remaining: secondsLeft(timer, instant) }); return; }
+                  const minutes = Number(timer.phase === 'work' ? work : rest);
+                  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 120) { setError('Укажи время от 1 до 120 минут.'); return; }
+                  const next = timer.remaining === timer.duration ? makeTimer(timer.phase === 'work', minutes) : timer;
+                  setNow(instant); setTimer({ ...next, ends: instant + next.remaining * 1000 });
+                }} />
+              <WellnessButton quiet title={timer.phase === 'work' ? 'Завершить фокус' : 'Завершить перерыв'} disabled={busy || left === timer.duration}
+                onPress={finishTimer} />
+            </View>
+            <Text style={styles.note}>История фокус-сессий за выбранный день</Text>
+            {view.entries.filter(({ data }) => data.kind === 'focus').map(({ id, data }) => data.kind === 'focus' &&
+              <Text key={id} style={styles.text}>{durationText(data.seconds)}</Text>)}
+          </>}
+          {section === 'Дневник' && <>
+            <Text style={styles.note}>Записи доступны только твоему аккаунту.</Text>
+            {view.entries.map((entry) => entry.data.kind === 'journal' && <View key={entry.id} style={styles.card}>
+              <Text style={styles.text}>{entry.data.text}</Text>
+              <WellnessButton quiet title="Редактировать запись" disabled={busy} onPress={() => edit(entry)} />
+            </View>)}
+            <WellnessInput accessibilityLabel="Запись дневника" placeholder="Мои мысли…" multiline value={text} onChangeText={setText} maxLength={12000} />
+            <WellnessButton title={editing ? 'Сохранить запись' : 'Добавить запись'} disabled={busy || !text.trim()}
+              onPress={() => void run(async () => { await save({ kind: 'journal', text }, editing); resetEditor(); })} />
+          </>}
+          {section === 'Итоги дня' && <>
+            <Text style={styles.text}>Выполнено задач {completed} · Привычек {habits} · Фокус {Math.floor(focus / 60)} мин.</Text>
+            {view.entries.map(({ data, id }) => data.kind === 'reflection' && <Text key={id} style={styles.text}>{data.score}/5 · {data.text}</Text>)}
+            <Text style={styles.note}>Самооценка продуктивности</Text>
+            <View style={styles.row}>{[1, 2, 3, 4, 5].map((value) => <WellnessButton key={value} quiet={value !== score}
+              title={String(value)} onPress={() => setScore(value)} />)}</View>
+            <WellnessInput accessibilityLabel="Личная заметка" placeholder="Личная заметка" multiline value={text} onChangeText={setText} maxLength={4000} />
+            <WellnessButton title="Сохранить итог" disabled={busy} onPress={() => void run(async () => { await save({ kind: 'reflection', score, text }); setText(''); })} />
+          </>}
+          {section === 'Обзоры' && <>
+            <View style={styles.row}><WellnessButton title="Неделя" quiet={period !== 'week'} onPress={() => { setOverview(undefined); setPeriod('week'); }} />
+              <WellnessButton title="Месяц" quiet={period !== 'month'} onPress={() => { setOverview(undefined); setPeriod('month'); }} /></View>
+            {overview && <>
+              <Text style={styles.title}>Life Balance · выполненные задачи</Text>
+              {(Object.keys(categories) as Category[]).map((key) => <Text key={key} style={styles.text}>{categories[key]} · {overview.balance[key]}</Text>)}
+              <Text style={styles.note}>Достижения · {overview.days.filter((row) => row.tasks > 0 && row.tasks === row.done).length} дн. выполнены все задачи</Text>
+              {overview.days.map((row) => <Text key={row.day} style={styles.text}>{row.day} · задачи {row.done}/{row.tasks} · привычки {row.habits} · {Math.floor(row.focus_seconds / 60)} мин.</Text>)}
+            </>}
+            {period === 'week' && <>
+              <WellnessButton quiet title={consent ? 'Отозвать согласие' : 'Разрешить локальный AI-обзор недели'} onPress={() => { setConsent(!consent); setReview(''); }} />
+              {consent && <WellnessButton title="Сформировать AI-обзор" disabled={busy} onPress={() => void run(async () => {
+                const result = await wellnessApi<{ text: string }>('/planner/weekly-review', 'POST', { consent: true, end: view.day });
+                setReview(result.text);
+              }, false)} />}
+              {!!review && <Text style={styles.text}>{review}</Text>}
+            </>}
+          </>}
+        </View>}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  </SafeAreaView>;
+}

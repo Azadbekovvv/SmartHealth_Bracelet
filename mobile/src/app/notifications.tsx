@@ -11,11 +11,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { homeHref } from '../main-navigation';
 import { API_URL, clearToken, getToken } from '../session';
 
 type NotificationItem = {
     id: number;
-    bracelet_id: number;
+    bracelet_id: number | null;
     message: string;
     is_read: boolean;
     created_at: string;
@@ -47,7 +48,7 @@ function isNotification(value: unknown): value is NotificationItem {
 
     return (
         typeof item.id === 'number' &&
-        typeof item.bracelet_id === 'number' &&
+        (typeof item.bracelet_id === 'number' || item.bracelet_id === null) &&
         typeof item.message === 'string' &&
         typeof item.is_read === 'boolean' &&
         typeof item.created_at === 'string'
@@ -188,11 +189,13 @@ export default function NotificationsScreen() {
 
     useEffect(() => {
         mountedRef.current = true;
-        void loadNotifications(false);
+        let active = true;
+        queueMicrotask(() => { if (active) void loadNotifications(false); });
 
         const controllers = controllersRef.current;
 
         return () => {
+            active = false;
             mountedRef.current = false;
 
             for (const controller of controllers) {
@@ -293,7 +296,7 @@ export default function NotificationsScreen() {
                 <View style={styles.header}>
                     <Pressable
                         accessibilityRole="button"
-                        onPress={() => router.replace('/')}
+                        onPress={() => router.replace(homeHref)}
                     >
                         <Text style={styles.link}>‹ Главная</Text>
                     </Pressable>
@@ -346,7 +349,6 @@ export default function NotificationsScreen() {
                     ) : (
                         items.map((item) => {
                             const reading = readingIds.includes(item.id);
-                            console.log('SOS map:', item.message, getSosMapUrl(item.message));
                             const mapUrl = getSosMapUrl(item.message);
 
                             return (
@@ -380,7 +382,7 @@ export default function NotificationsScreen() {
                                     )}
 
                                     <Text style={styles.note}>
-                                        Браслет №{item.bracelet_id}
+                                        {item.bracelet_id !== null ? 'Браслет №' + item.bracelet_id : 'Аккаунт'}
                                     </Text>
 
                                     <Text style={styles.note}>

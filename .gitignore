@@ -20,6 +20,11 @@ __pycache__/
 node_modules/
 dist/
 
+# Конфигурация конкретного экземпляра браслета
+/firmware/SmartHealthBracelet/local_config.h
+/firmware/SmartHealthBracelet/sensor_driver.h
+/firmware/**/provisioning/
+
 # Логи
 *.log
 
@@ -44,3 +49,18 @@ __pycache__/
 *.pyc
 node_modules/
 dist/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Backups
+*.bak
+*.backup
+
+# Editor settings
+.vscode/
+
+# Old frontend
+frontend_old/

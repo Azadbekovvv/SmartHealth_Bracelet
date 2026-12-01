@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,9 +12,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { API_URL, clearToken, getToken } from '../session';
-
-type Tab = 'home' | 'activity' | 'profile';
+import { API_URL, clearToken, getToken } from '../../session';
+import BraceletConnection from '../../components/bracelet-connection';
+import TrendChart from '../../components/trend-chart';
+import { WellnessButton } from '../../components/wellness-ui';
+import { messageOf, wellnessApi } from '../../wellness-api';
 
 type Profile = {
   id: number;
@@ -24,7 +26,10 @@ type Profile = {
 
 type Bracelet = {
   id: number;
+  serial_number: string;
   name?: string | null;
+  last_seen_at?: string | null;
+  detached_at?: string | null;
 };
 
 type CreatedBracelet = Bracelet & {
@@ -38,6 +43,7 @@ type Measurement = {
   battery_level?: number | null;
   measured_at?: string | null;
   received_at?: string | null;
+  source?: string;
 };
 
 class ApiError extends Error {
@@ -66,6 +72,7 @@ function isBracelet(value: unknown): value is Bracelet {
   return (
     isObject(value) &&
     typeof value.id === 'number' &&
+    typeof value.serial_number === 'string' &&
     (value.name == null || typeof value.name === 'string')
   );
 }
@@ -170,8 +177,15 @@ function showValue(
     : 'Нет данных';
 }
 
-export default function HomeScreen() {
-  const [tab, setTab] = useState<Tab>('home');
+export default function BraceletScreen() {
+  const [allowTestDevice, setAllowTestDevice] = useState(false);
+  const [confirmDetach, setConfirmDetach] = useState(false);
+  const [detachError, setDetachError] = useState('');
+  const [detaching, setDetaching] = useState(false);
+  useEffect(() => {
+    void wellnessApi<{ test_creation: boolean }>('/bracelets/capabilities')
+      .then(({ test_creation }) => setAllowTestDevice(test_creation)).catch(() => {});
+  }, []);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [bracelets, setBracelets] = useState<Bracelet[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -276,7 +290,7 @@ export default function HomeScreen() {
       }
     }
 
-    void loadAccount();
+    queueMicrotask(() => { if (active) void loadAccount(); });
 
     return () => {
       active = false;
@@ -291,7 +305,8 @@ export default function HomeScreen() {
     const token = getToken();
 
     if (!token) {
-      logout();
+      clearToken();
+      router.replace('/login');
       return;
     }
 
@@ -300,11 +315,10 @@ export default function HomeScreen() {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 90_000);
 
-    setMeasurement(null);
-    setMeasurementError('');
-    setMeasurementsLoading(true);
-
     async function loadMeasurements() {
+      setMeasurement(null);
+      setMeasurementError('');
+      setMeasurementsLoading(true);
       try {
         const result = await request(
           `/bracelets/${selectedId}/measurements`,
@@ -356,7 +370,7 @@ export default function HomeScreen() {
       }
     }
 
-    void loadMeasurements();
+    queueMicrotask(() => { if (active) void loadMeasurements(); });
 
     return () => {
       active = false;
@@ -430,6 +444,7 @@ export default function HomeScreen() {
 
       const newBracelet: Bracelet = {
         id: result.id,
+        serial_number: result.serial_number,
         name: result.name,
       };
 
@@ -466,10 +481,10 @@ export default function HomeScreen() {
   const timestamp = measurement ? measurementTime(measurement) : NaN;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.brand}>♡ SmartHealth</Text>
+          <Text accessibilityRole="header" style={styles.brand}>Мой браслет</Text>
 
           <Pressable
             accessibilityRole="button"
@@ -499,48 +514,27 @@ export default function HomeScreen() {
             </Text>
           ) : null}
 
-          {!loading && profile && tab === 'home' ? (
+          {!loading && profile ? (
             <>
-              <Text style={styles.title}>Привет, {profile.name}!</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/notifications')}
-                style={styles.button}
-              >
-                <Text style={styles.buttonText}>Уведомления</Text>
-              </Pressable>
-              <Text style={styles.description}>
-                Здесь отображаются данные твоего аккаунта.
-              </Text>
-
-              <DailySteps key={profile.id} userId={profile.id} />
-
               <View style={styles.card}>
-                <Text style={styles.sectionTitle}>Мои браслеты</Text>
+                <SymbolView name={{ ios: 'applewatch', android: 'watch', web: 'watch' }} size={56} tintColor="#115E59" />
+                <Text style={styles.sectionTitle}>{selected?.name || 'SmartHealth Bracelet'}</Text>
+                <Text style={styles.note}>{selected?.detached_at ? 'Устройство отвязано. История доступна.' : selected?.last_seen_at
+                  ? 'Последняя синхронизация · ' + new Date(selected.last_seen_at).toLocaleString('ru-RU')
+                  : 'Синхронизации пока не было.'}</Text>
+                {selected && <Text style={styles.note}>Последний известный заряд · {showValue(measurement?.battery_level, '%')}</Text>}
+                <WellnessButton quiet title="Уведомления" onPress={() => router.push('/notifications')} />
 
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => {
-                    if (!selected) return;
-
-                    router.push({
-                      pathname: '/sos',
-                      params: { braceletId: String(selected.id) },
-                    });
-                  }}
-                  style={{
-                    backgroundColor: '#B42318',
-                    borderRadius: 14,
-                    padding: 16,
-                    marginVertical: 12,
-                  }}
+                  onPress={() => router.push('/sos')}
                 >
-                  <Text style={{ color: '#FFFFFF', fontWeight: '700', textAlign: 'center' }}>
-                    SOS · Тестовый режим
+                  <Text style={styles.link}>
+                    Экстренные контакты и история SOS
                   </Text>
                 </Pressable>
 
-                {deviceKey ? (
+                {allowTestDevice && (deviceKey ? (
                   <View style={styles.keyBox}>
                     <Text style={styles.deviceName}>
                       Браслет создан: {createdName}
@@ -602,22 +596,16 @@ export default function HomeScreen() {
                         <ActivityIndicator color="#FFFFFF" />
                       ) : (
                         <Text style={styles.buttonText}>
-                          Добавить браслет
+                          Создать тестовую запись
                         </Text>
                       )}
                     </Pressable>
                   </>
-                )}
-
-                <Text style={styles.note}>
-                  Добавление создаёт запись в базе. Подключение
-                  физического браслета по Bluetooth ещё не выполнено.
-                </Text>
+                ))}
 
                 {bracelets.length === 0 ? (
                   <Text style={styles.description}>
-                    У тебя пока нет браслетов. Введи название выше,
-                    чтобы добавить первый.
+                    У аккаунта нет зарегистрированного устройства. Для подключения нужен зарегистрированный SmartHealth Bracelet.
                   </Text>
                 ) : (
                   bracelets.map((bracelet) => (
@@ -627,7 +615,7 @@ export default function HomeScreen() {
                       accessibilityState={{
                         selected: selectedId === bracelet.id,
                       }}
-                      onPress={() => setSelectedId(bracelet.id)}
+                      onPress={() => { setConfirmDetach(false); setDetachError(''); setSelectedId(bracelet.id); }}
                       style={[
                         styles.device,
                         selectedId === bracelet.id &&
@@ -635,12 +623,15 @@ export default function HomeScreen() {
                       ]}
                     >
                       <Text style={styles.deviceName}>
-                        ⌚ {bracelet.name || `Браслет №${bracelet.id}`}
+                        {bracelet.name || `Браслет №${bracelet.id}`}{bracelet.detached_at ? ' · отвязан' : ''}
                       </Text>
                     </Pressable>
                   ))
                 )}
               </View>
+
+              <BraceletConnection key={profile.id + ':' + (selected?.id ?? 0) + ':' + !!selected?.detached_at} userId={profile.id}
+                bracelet={selected?.detached_at ? undefined : selected} show />
 
               {selected ? (
                 <View style={styles.card}>
@@ -667,6 +658,8 @@ export default function HomeScreen() {
                       Настроить предупреждения
                     </Text>
                   </Pressable>
+
+                  <WellnessButton quiet title="История здоровья" onPress={() => router.push({ pathname: '/health', params: { id: String(selected.id) } })} />
 
                   <Pressable
                     accessibilityRole="button"
@@ -726,18 +719,19 @@ export default function HomeScreen() {
                         {!measurement
                           ? 'Для этого браслета измерений пока нет.'
                           : Number.isFinite(timestamp)
-                            ? `Время измерения: ${new Date(timestamp).toLocaleString('ru-RU')}`
+                            ? (measurement.source === 'ble_signed' ? 'Получено телефоном · ' : 'Время измерения · ') +
+                              new Date(timestamp).toLocaleString('ru-RU')
                             : 'Время измерения отсутствует.'}
                       </Text>
 
-                      <Text style={styles.note}>
-                        Сохранённые показания из базы не подтверждают,
-                        что браслет сейчас подключён.
-                      </Text>
+                      {measurement && <Text style={styles.note}>
+                        {measurement.source === 'ble_signed' ? 'Источник · подписано браслетом' : 'Источник · API устройства'}
+                      </Text>}
                       <Text style={styles.sectionTitle}>
                         История измерений
                       </Text>
 
+                      {history.length > 1 && <TrendChart readings={history} />}
                       {history.length === 0 ? (
                         <Text style={styles.description}>
                           Измерений пока нет.
@@ -782,171 +776,24 @@ export default function HomeScreen() {
             </>
           ) : null}
 
-          {!loading && profile && tab === 'activity' ? (
+          {selected && !selected.detached_at && (
             <View style={styles.card}>
-              <Text style={styles.title}>Активность</Text>
-              <Text style={styles.description}>
-                История шагов и серии выполнения цели появятся
-                после подключения сбора активности.
-              </Text>
+              <WellnessButton quiet disabled={detaching} title={confirmDetach ? 'Подтвердить отвязку' : 'Отвязать устройство'} onPress={() => {
+                if (!confirmDetach) { setConfirmDetach(true); return; }
+                setDetaching(true);
+                void wellnessApi('/bracelets/' + selected.id + '/detach', 'POST').then(() => {
+                  setConfirmDetach(false); setReload((value) => value + 1);
+                }).catch((reason: unknown) => setDetachError(messageOf(reason))).finally(() => setDetaching(false));
+              }} />
+              {confirmDetach && <Text style={styles.note}>Устройство потеряет доступ к синхронизации. Измерения останутся в истории.</Text>}
+              {confirmDetach && <WellnessButton quiet title="Отмена" onPress={() => setConfirmDetach(false)} />}
+              {!!detachError && <Text accessibilityRole="alert" style={styles.error}>{detachError}</Text>}
             </View>
-          ) : null}
+          )}
 
-          {!loading && profile && tab === 'profile' ? (
-            <View style={styles.card}>
-              <Text style={styles.title}>Профиль</Text>
-              <Text style={styles.sectionTitle}>{profile.name}</Text>
-              <Text style={styles.description}>{profile.email}</Text>
-              <Text style={styles.note}>
-                Браслетов: {bracelets.length}
-              </Text>
-
-              <Pressable
-                accessibilityRole="button"
-                onPress={logout}
-                style={styles.button}
-              >
-                <Text style={styles.buttonText}>Выйти</Text>
-              </Pressable>
-            </View>
-          ) : null}
         </ScrollView>
-
-        <View style={styles.bottomNav}>
-          {[
-            { key: 'home' as const, label: 'Главная' },
-            { key: 'activity' as const, label: 'Активность' },
-            { key: 'profile' as const, label: 'Профиль' },
-          ].map((item) => (
-            <Pressable
-              key={item.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === item.key }}
-              onPress={() => setTab(item.key)}
-              style={styles.navItem}
-            >
-              <Text
-                style={[
-                  styles.navText,
-                  tab === item.key && styles.activeTab,
-                ]}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
       </View>
     </SafeAreaView>
-  );
-}
-
-const DEFAULT_STEP_GOAL = 10000;
-const DEMO_STEPS = 4200;
-
-function parseStepGoal(value: string): number | null {
-  if (!/^[0-9]+$/.test(value)) return null;
-  const goal = Number(value);
-  return goal >= 1 && goal <= 100000 ? goal : null;
-}
-
-function DailySteps({ userId }: { userId: number }) {
-  const storageKey = `smarthealth_step_goal_${userId}`;
-  const [goal, setGoal] = useState(DEFAULT_STEP_GOAL);
-  const [draft, setDraft] = useState(String(DEFAULT_STEP_GOAL));
-  const [feedback, setFeedback] = useState('');
-  const [demo, setDemo] = useState(false);
-  const progress = Math.floor((DEMO_STEPS / goal) * 100);
-
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    try {
-      const saved = parseStepGoal(localStorage.getItem(storageKey) ?? '');
-      if (saved !== null) {
-        setGoal(saved);
-        setDraft(String(saved));
-      }
-    } catch {
-      // Continue with the default if browser storage is unavailable.
-    }
-  }, [storageKey]);
-
-  function saveGoal() {
-    const next = parseStepGoal(draft.trim());
-    if (next === null) {
-      setFeedback('Введи целое число от 1 до 100 000.');
-      return;
-    }
-
-    setGoal(next);
-    setDraft(String(next));
-
-    if (Platform.OS === 'web') {
-      try {
-        localStorage.setItem(storageKey, String(next));
-        setFeedback('Цель сохранена в этом браузере.');
-        return;
-      } catch {
-        // The goal is still available while the screen is open.
-      }
-    }
-
-    setFeedback('Цель изменена на время работы экрана.');
-  }
-
-  return (
-    <View style={styles.card}>
-      <Text style={styles.sectionTitle}>Активность сегодня</Text>
-      <Text style={styles.description}>
-        Шаги: {demo ? DEMO_STEPS : 'нет данных'}
-      </Text>
-      <Text style={styles.description}>
-        Дневная цель: {goal} шагов
-      </Text>
-      <Text style={styles.description}>
-        Прогресс: {demo ? `${progress}%` : 'нет данных'}
-      </Text>
-      <Text style={styles.note}>
-        {demo
-          ? 'Источник: тестовые данные. Это пример, а не измерение.'
-          : 'Источник: телефон и браслет пока не подключены к подсчёту шагов.'}
-      </Text>
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setDemo(!demo)}
-      >
-        <Text style={styles.link}>
-          {demo ? 'Скрыть пример' : 'Показать пример'}
-        </Text>
-      </Pressable>
-
-      <TextInput
-        accessibilityLabel="Новая дневная цель в шагах"
-        keyboardType="number-pad"
-        maxLength={6}
-        value={draft}
-        onChangeText={(value) => {
-          setDraft(value);
-          setFeedback('');
-        }}
-        style={styles.input}
-      />
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={saveGoal}
-        style={styles.button}
-      >
-        <Text style={styles.buttonText}>Сохранить цель</Text>
-      </Pressable>
-
-      {feedback ? (
-        <Text accessibilityRole="alert" style={styles.note}>
-          {feedback}
-        </Text>
-      ) : null}
-    </View>
   );
 }
 
@@ -1087,26 +934,5 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.6,
-  },
-  bottomNav: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#E2ECE7',
-    paddingVertical: 12,
-  },
-  navItem: {
-    flex: 1,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  navText: {
-    color: '#899A95',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  activeTab: {
-    color: '#087F70',
   },
 });

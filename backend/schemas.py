@@ -28,6 +28,12 @@ class RegisterRequest(BaseModel):
         return value
 
 
+class ConfirmRegistration(BaseModel):
+    email: EmailStr = Field(max_length=254)
+    password: str = Field(min_length=8, max_length=128, repr=False)
+    code: str = Field(pattern=r"^[0-9]{6}$", repr=False)
+
+
 class LoginRequest(BaseModel):
     email: EmailStr = Field(max_length=254)
     password: str = Field(min_length=1, max_length=128)
@@ -61,6 +67,7 @@ class BraceletCreate(BaseModel):
 
 
 class BraceletResponse(BaseModel):
+    detached_at: datetime | None = None
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -115,6 +122,7 @@ class MeasurementResponse(BaseModel):
     spo2: float | None
     battery_level: int | None
     measured_at: datetime
+    source: str
     received_at: datetime
 
 class LocationCreate(BaseModel):
@@ -196,10 +204,12 @@ class NotificationResponse(BaseModel):
 
     id: int
     user_id: int
-    bracelet_id: int
+    bracelet_id: int | None
     measurement_id: int | None
     alert_rule_id: int | None
     message: str
+    category: str
+    push_status: str
     is_read: bool
     created_at: datetime
 
@@ -256,7 +266,7 @@ class GeofenceResponse(GeofenceSave):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    bracelet_id: int
+    bracelet_id: int | None
     created_at: datetime
 
 class GeofenceStatusResponse(BaseModel):
@@ -287,3 +297,25 @@ class BraceletRename(BaseModel):
             raise ValueError("Название не должно быть пустым")
 
         return value
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr = Field(max_length=254)
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr = Field(max_length=254)
+
+    code: str = Field(
+        min_length=6,
+        max_length=6,
+        pattern=r"^[0-9]{6}$",
+    )
+
+    new_password: str = Field(
+        min_length=8,
+        max_length=128,
+    )
+
+
+class MessageResponse(BaseModel):
+    message: str

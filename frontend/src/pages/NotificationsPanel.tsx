@@ -3,7 +3,7 @@ import { Bell } from 'lucide-react'
 
 type Notification = {
     id: number
-    bracelet_id: number
+    bracelet_id: number | null
     message: string
     is_read: boolean
     created_at: string
@@ -180,7 +180,7 @@ export default function NotificationsPanel({ token }: Props) {
                                 <p>{item.message}</p>
 
                                 <p className="measurement-time">
-                                    Браслет №{item.bracelet_id} ·{' '}
+                                    {item.bracelet_id !== null ? 'Браслет №' + item.bracelet_id + ' · ' : ''}
                                     {new Date(item.created_at).toLocaleString('ru-RU')}
                                 </p>
 

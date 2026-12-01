@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { homeHref } from '../main-navigation';
 import { API_URL, clearToken, getToken } from '../session';
 
 type SavedLocation = {
@@ -103,11 +104,9 @@ export default function LocationScreen() {
     const [empty, setEmpty] = useState('');
     const [error, setError] = useState('');
     const [reload, setReload] = useState(0);
-    const [now, setNow] = useState(0);
+    const [now, setNow] = useState(Date.now);
 
     useEffect(() => {
-        setNow(Date.now());
-
         const timer = setInterval(() => {
             setNow(Date.now());
         }, 30_000);
@@ -116,10 +115,7 @@ export default function LocationScreen() {
     }, []);
 
     useEffect(() => {
-        if (!validId) {
-            setLoading(false);
-            return;
-        }
+        if (!validId) return;
 
         const token = getToken();
 
@@ -208,7 +204,7 @@ export default function LocationScreen() {
             }
         }
 
-        void loadLocation();
+        queueMicrotask(() => { if (active) void loadLocation(); });
 
         return () => {
             active = false;
@@ -303,17 +299,17 @@ export default function LocationScreen() {
         }
     }
 
-    const [zoneText, setZoneText] = useState('');
+    const [zone, setZone] = useState<{ braceletId: number; text: string }>();
+    const zoneText = zone?.braceletId === braceletId ? zone.text : '';
 
     useEffect(() => {
-        setZoneText('');
-
         if (!validId) return;
 
         const token = getToken();
         if (!token) return;
 
         const controller = new AbortController();
+        const setZoneText = (text: string) => setZone({ braceletId, text });
 
         async function loadZoneStatus() {
             try {
@@ -446,16 +442,17 @@ export default function LocationScreen() {
         }
     }
 
-    const [savedZoneText, setSavedZoneText] = useState('');
+    const [savedZone, setSavedZone] = useState<{ braceletId: number; text: string }>();
+    const savedZoneText = savedZone?.braceletId === braceletId ? savedZone.text : '';
 
     useEffect(() => {
-        setSavedZoneText('');
         if (!validId) return;
 
         const token = getToken();
         if (!token) return;
 
         const controller = new AbortController();
+        const setSavedZoneText = (text: string) => setSavedZone({ braceletId, text });
 
         async function loadSavedZone() {
             try {
@@ -529,7 +526,7 @@ export default function LocationScreen() {
                 <View style={styles.header}>
                     <Pressable
                         accessibilityRole="button"
-                        onPress={() => router.replace('/')}
+                        onPress={() => router.replace(homeHref)}
                     >
                         <Text style={styles.link}>‹ Главная</Text>
                     </Pressable>

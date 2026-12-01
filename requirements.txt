@@ -3,7 +3,10 @@ uvicorn[standard]
 SQLAlchemy>=2.0,<3.0
 psycopg[binary]
 python-dotenv
-PyJWT
+PyJWT[crypto]
 pwdlib[argon2]
 email-validator
 alembic
+httpx
+tzdata
+websockets>=15,<18

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { homeHref } from '../main-navigation';
 import { API_URL, clearToken, getToken } from '../session';
 
 type Metric = 'heart_rate' | 'spo2' | 'battery_level';
@@ -119,10 +120,7 @@ export default function AlertRulesScreen() {
     }
 
     useEffect(() => {
-        if (!validId) {
-            setLoading(false);
-            return;
-        }
+        if (!validId) return;
 
         const token = getToken();
 
@@ -185,7 +183,7 @@ export default function AlertRulesScreen() {
             }
         }
 
-        void load();
+        queueMicrotask(() => { if (active) void load(); });
 
         return () => {
             active = false;
@@ -379,7 +377,7 @@ export default function AlertRulesScreen() {
         <SafeAreaView style={styles.safeArea}>
             <View style={styles.container}>
                 <View style={styles.header}>
-                    <Pressable onPress={() => router.replace('/')}>
+                    <Pressable onPress={() => router.replace(homeHref)}>
                         <Text style={styles.link}>‹ Главная</Text>
                     </Pressable>
 
