@@ -66,7 +66,7 @@ def owned_bracelet(db: Session, bracelet_id: int, user_id: int) -> Bracelet:
     bracelet = db.scalar(select(Bracelet).where(
         Bracelet.id == bracelet_id, Bracelet.user_id == user_id,
     ).with_for_update())
-    if bracelet is None:
+    if bracelet is None or bracelet.detached_at:
         raise HTTPException(404, "Браслет не найден")
     return bracelet
 

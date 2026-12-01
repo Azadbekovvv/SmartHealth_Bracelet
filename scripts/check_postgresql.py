@@ -33,10 +33,19 @@ def main():
     config = Config("alembic.ini")
     command.upgrade(config, "43072f014776")
     with psycopg.connect(dbname=name, **parameters) as connection:
-        connection.execute(
-            "INSERT INTO users (name, email, password_hash, created_at) VALUES (%s, %s, %s, now())",
+        legacy_id = connection.execute(
+            "INSERT INTO users (name, email, password_hash, created_at) VALUES (%s, %s, %s, now()) RETURNING id",
             ("Legacy test user", "migration-test@gmail.com", "synthetic legacy fixture"),
-        )
+        ).fetchone()[0]
+        bracelet_id = connection.execute(
+            "INSERT INTO bracelets (user_id, serial_number, name, device_key_hash, created_at) VALUES (%s, %s, %s, %s, now()) RETURNING id",
+            (legacy_id, "MIGRATION-TEST-ZONE", "Legacy test bracelet", "synthetic legacy digest"),
+        ).fetchone()[0]
+        zone_id = connection.execute(
+            "INSERT INTO geofences (bracelet_id, name, center_latitude, center_longitude, radius_m, enabled, created_at) "
+            "VALUES (%s, %s, 44.9, 65.5, 200, true, now()) RETURNING id",
+            (bracelet_id, "Legacy safe zone"),
+        ).fetchone()[0]
     command.upgrade(config, "head")
     with psycopg.connect(dbname=name, **parameters) as connection:
         row = connection.execute(
@@ -44,6 +53,11 @@ def main():
             ("migration-test@gmail.com",),
         ).fetchone()
         assert row == (10_000, "UTC"), "Migration failed to preserve legacy user"
+        zone = connection.execute(
+            "SELECT user_id, bracelet_id, name, center_latitude, center_longitude, radius_m, enabled "
+            "FROM geofences WHERE id = %s", (zone_id,),
+        ).fetchone()
+        assert zone == (legacy_id, bracelet_id, "Legacy safe zone", 44.9, 65.5, 200, True), "Migration failed to preserve old zone"
     print("Isolated test database:", name, flush=True)
     raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider"]))
 

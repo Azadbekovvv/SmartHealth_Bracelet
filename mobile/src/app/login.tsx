@@ -12,6 +12,7 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { homeHref } from '../main-navigation';
 import { API_URL, saveToken } from '../session';
 import GoogleButton from '../components/google-button';
 
@@ -103,7 +104,7 @@ export default function LoginScreen() {
             saveToken(data.access_token);
             setPassword('');
             setShowPassword(false);
-            router.replace('/');
+            router.replace(homeHref);
         } catch (err) {
             if (controller.signal.aborted) {
                 setError('Сервер долго не отвечает. Попробуй ещё раз.');
@@ -238,7 +239,7 @@ export default function LoginScreen() {
                                     if (!response.ok) throw new Error('Не удалось загрузить профиль.');
                                     saveToken(token);
                                     setPassword('');
-                                    router.replace('/');
+                                    router.replace(homeHref);
                                 }} />}
 
                                 <Link

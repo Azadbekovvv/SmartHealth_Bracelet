@@ -18,6 +18,7 @@ router = APIRouter(prefix="/settings", tags=["Настройки"])
 
 class Preferences(BaseModel):
     language: Literal["ru", "kk", "en"] = "ru"
+    theme: Literal["light", "contrast"] = "light"
     battery: bool = True
     connection: bool = True
     activity: bool = True

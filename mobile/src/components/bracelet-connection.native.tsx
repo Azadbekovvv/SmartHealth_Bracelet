@@ -244,6 +244,7 @@ export default function BraceletConnection({ userId, bracelet, show }: Connectio
       {demo && <Text style={styles.note}>Демонстрационный пакет: {demo}. В историю не сохраняется.</Text>}
       <View style={styles.row}>
         <WellnessButton quiet title="Поиск Bluetooth" disabled={!bracelet || busy} onPress={() => void scan()} />
+        <WellnessButton quiet title="Синхронизировать данные" disabled={!bracelet || busy} onPress={() => enqueue()} />
         <WellnessButton quiet title="Отключить" disabled={!bracelet} onPress={() => {
           disconnect(); setDevices([]); setDemo(''); setBusy(false); setStatus('Bluetooth отключён.');
         }} />

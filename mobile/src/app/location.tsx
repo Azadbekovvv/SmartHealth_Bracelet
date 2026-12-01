@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { homeHref } from '../main-navigation';
 import { API_URL, clearToken, getToken } from '../session';
 
 type SavedLocation = {
@@ -525,7 +526,7 @@ export default function LocationScreen() {
                 <View style={styles.header}>
                     <Pressable
                         accessibilityRole="button"
-                        onPress={() => router.replace('/')}
+                        onPress={() => router.replace(homeHref)}
                     >
                         <Text style={styles.link}>‹ Главная</Text>
                     </Pressable>

@@ -10,10 +10,12 @@ import { googleClientId } from '../google-api';
 import { registerPush, unregisterPush } from '../push-registration';
 import { clearToken, getToken } from '../session';
 import { messageOf, wellnessApi } from '../wellness-api';
+import { setAppearance } from '../appearance';
+import type { Appearance } from '../appearance';
 
 type Lang = 'ru' | 'kk' | 'en';
 type Preferences = {
-  language: Lang; battery: boolean; connection: boolean; activity: boolean; measurement_alerts: boolean; sos: boolean;
+  language: Lang; theme?: Appearance; battery: boolean; connection: boolean; activity: boolean; measurement_alerts: boolean; sos: boolean;
 };
 type Account = { name: string; has_password: boolean; google_linked: boolean; preferences: Preferences };
 const labels = {
@@ -69,6 +71,13 @@ export default function SettingsScreen() {
                   onPress={() => setAccount({ ...account, preferences: { ...account.preferences, language } })} />
               ))}
             </View>
+            <Text style={styles.note}>Тема оформления</Text>
+            <View style={styles.row}>
+              {([['light', 'Светлая'], ['contrast', 'Повышенный контраст']] as const).map(([theme, label]) => (
+                <WellnessButton key={theme} quiet={theme !== (account.preferences.theme ?? 'light')} title={label}
+                  onPress={() => setAccount({ ...account, preferences: { ...account.preferences, theme } })} />
+              ))}
+            </View>
             <Text style={styles.title}>Push-уведомления</Text>
             {Object.entries(labels).map(([key, label]) => {
               const preference = key as keyof typeof labels;
@@ -81,7 +90,8 @@ export default function SettingsScreen() {
               );
             })}
             <WellnessButton title="Сохранить настройки" disabled={busy} onPress={() => void action(async () => {
-              setAccount(await wellnessApi('/settings', 'PUT', { name: account.name, preferences: account.preferences }));
+              const saved = await wellnessApi<Account>('/settings', 'PUT', { name: account.name, preferences: account.preferences });
+              setAccount(saved); setAppearance(saved.preferences.theme);
               setStatus('Настройки сохранены.');
             })} />
             {Platform.OS !== 'web' && <WellnessButton quiet title="Разрешить push на этом устройстве" disabled={busy}

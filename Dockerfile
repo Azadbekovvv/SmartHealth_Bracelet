@@ -7,6 +7,7 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 
 COPY frontend/ ./
+COPY shared/ ../shared/
 ARG VITE_GOOGLE_WEB_CLIENT_ID
 RUN npm run build
 
@@ -33,4 +34,4 @@ USER appuser
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python -m alembic upgrade head && exec uvicorn backend.main:app --host 0.0.0.0 --port 8000"]
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

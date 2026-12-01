@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-type Api = <T>(path: string, method?: string, data?: object) => Promise<T>
+export type Api = <T>(path: string, method?: string, data?: object, signal?: AbortSignal) => Promise<T>
 type Steps = { day: string; steps: number; goal: number; goal_reached: boolean }
 type Count = { total_steps: number; days_recorded: number; days_goal_reached: number }
 type Activity = {
@@ -8,8 +8,8 @@ type Activity = {
     week: Count; month: Count; history: Steps[]
 }
 type Air = { us_aqi: number; pm2_5: number; pm10: number; time: string; category: string; stale: boolean }
-type Chat = { id: number; role: 'user' | 'assistant'; text: string }
-type Preferences = { language: 'ru' | 'kk' | 'en'; battery: boolean; connection: boolean; activity: boolean; measurement_alerts: boolean; sos: boolean }
+export type Appearance = 'light' | 'contrast'
+type Preferences = { language: 'ru' | 'kk' | 'en'; theme?: Appearance; battery: boolean; connection: boolean; activity: boolean; measurement_alerts: boolean; sos: boolean }
 type Account = { name: string; preferences: Preferences; has_password: boolean; google_linked: boolean }
 type Contact = { id: number; name: string; email: string }
 type Sos = { bracelet_id: number; event_id: string; received_at: string; latitude: number | null; longitude: number | null; deliveries: string[] }
@@ -31,12 +31,13 @@ const deliveryLabels: Record<string, string> = {
 const formatDate = (time: string) => new Date(time).toLocaleString()
 const fail = (reason: unknown) => reason instanceof Error ? reason.message : 'Не удалось выполнить запрос.'
 
-function ActivityPanel({ api }: { api: Api }) {
+export function ActivityPanel({ api }: { api: Api }) {
     const [activity, setActivity] = useState<Activity>()
     const [goal, setGoal] = useState('10000')
     const [zone, setZone] = useState('UTC')
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(true)
+    const [period, setPeriod] = useState(7)
     useEffect(() => {
         let active = true
         void api<Activity>('/activity').then((value) => {
@@ -62,22 +63,39 @@ function ActivityPanel({ api }: { api: Api }) {
         const key = day.toISOString().slice(0, 10)
         return { key, entry: activity?.history.find((record) => record.day === key) }
     }) : []
+    const points = calendar.slice(-period)
+    const maximum = Math.max(1, ...points.map(({ entry }) => entry?.steps ?? 0))
+    const progress = Math.min(100, 100 * (today?.steps ?? 0) / (activity?.daily_goal ?? 10000))
 
     return (
         <section className="wellness-card">
-            <h2>Активность</h2>
-            <p>{today ? today.steps.toLocaleString() + ' шагов сегодня' : 'Данные шагомера ещё не синхронизированы.'}</p>
+            <div className="sh-ring" role="progressbar" aria-label="Цель по шагам" aria-valuenow={Math.round(progress)}
+                style={{ background: `conic-gradient(#087F70 ${progress}%, #BDECE2 0)` }}>
+                <div><strong>{today?.steps.toLocaleString() ?? '—'}</strong><span>шагов сегодня</span></div>
+            </div>
+            <p>Дневная цель · {activity?.daily_goal.toLocaleString() ?? '10 000'} шагов</p>
             <p>История синхронизируется с поддерживаемого шагомера. В браузере счётчика нет.</p>
             {activity && (
                 <>
                     <p>{activity.current_streak > 0 ? '🔥 ' : ''}Серия {activity.current_streak} дн. · Рекорд {activity.longest_streak} дн.</p>
                     <p>7 дней · {activity.week.total_steps.toLocaleString()} шагов. 30 дней · {activity.month.total_steps.toLocaleString()} шагов.</p>
+                    <h3>График активности</h3>
+                    <div className="wellness-tabs">{([[1, 'День'], [7, 'Неделя'], [30, 'Месяц']] as const).map(([days, label]) =>
+                        <button key={days} type="button" className="secondary-button" aria-pressed={days === period} onClick={() => setPeriod(days)}>{label}</button>)}</div>
+                    {points.some(({ entry }) => entry) ? <div className="sh-activity-bars">
+                        {points.map(({ key, entry }) => <span key={key} title={key + ' · ' + (entry?.steps ?? 'нет данных')}
+                            style={{ height: 4 + (entry?.steps ?? 0) / maximum * 76 }} />)}
+                    </div> : <p>Шагов за этот период пока нет.</p>}
+                    <h3>История шагов</h3>
+                    {points.filter(({ entry }) => entry).reverse().map(({ key, entry }) => <p key={key}>{key} · {entry?.steps.toLocaleString()} шагов</p>)}
+                    <h3>Календарь активности</h3>
                     <div className="activity-calendar" aria-label="Активность за последние 30 дней">
                         {calendar.map(({ key, entry }) => (
                             <span key={key} className={entry?.goal_reached ? 'reached' : ''}
                                 title={key + ' · ' + (entry ? entry.steps + ' шагов' : 'нет данных')}>{key.slice(-2)}</span>
                         ))}
                     </div>
+                    <p>Достижения · {calendar.filter(({ entry }) => entry?.goal_reached).length} целей за последние 30 дней</p>
                     <form onSubmit={(event) => { event.preventDefault(); void save() }}>
                         <label>Цель на день <input type="number" min={1} max={100000} value={goal} onChange={(event) => setGoal(event.target.value)} required /></label>
                         <label>Часовой пояс <input value={zone} onChange={(event) => setZone(event.target.value)} required /></label>
@@ -92,7 +110,7 @@ function ActivityPanel({ api }: { api: Api }) {
     )
 }
 
-function AirPanel({ api }: { api: Api }) {
+export function AirPanel({ api }: { api: Api }) {
     const [air, setAir] = useState<Air>()
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
@@ -132,50 +150,10 @@ function AirPanel({ api }: { api: Api }) {
     )
 }
 
-function AssistantPanel({ api, language }: { api: Api; language: Preferences['language'] }) {
-    const [history, setHistory] = useState<Chat[]>([])
-    const [draft, setDraft] = useState('')
-    const [busy, setBusy] = useState(true)
-    const [mode, setMode] = useState('')
-    const [error, setError] = useState('')
-    useEffect(() => {
-        let active = true
-        void api<Chat[]>('/assistant/messages').then((value) => { if (active) setHistory(value) })
-            .catch((reason: unknown) => { if (active) setError(fail(reason)) })
-            .finally(() => { if (active) setBusy(false) })
-        return () => { active = false }
-    }, [api])
-    async function send() {
-        if (!draft.trim() || busy) return
-        setBusy(true); setError('')
-        try {
-            const result = await api<{ messages: Chat[]; mode: string }>('/assistant/messages', 'POST', { text: draft.trim(), language })
-            setHistory((current) => [...current, ...result.messages])
-            setDraft('')
-            setMode(result.mode === 'local_model' ? 'Локальная модель' : 'Справочный режим')
-        } catch (reason) { setError(fail(reason)) } finally { setBusy(false) }
-    }
-    return (
-        <section className="wellness-card">
-            <h2>AI Assistant</h2>
-            <p>Спроси о пульсе, SpO₂, шагах или AQI. Чат сохраняется в аккаунте. Используй общие вопросы без медицинских сведений.</p>
-            {mode && <p role="status">{mode}</p>}
-            <div className="assistant-history" role="log">
-                {history.map((message) => (
-                    <p key={message.id}><strong>{message.role === 'user' ? 'Ты' : 'SmartHealth'}</strong><br />{message.text}</p>
-                ))}
-            </div>
-            <form onSubmit={(event) => { event.preventDefault(); void send() }}>
-                <label>Сообщение <textarea value={draft} maxLength={600} onChange={(event) => setDraft(event.target.value)} required /></label>
-                <button type="submit" className="secondary-button" disabled={busy}>{busy ? 'Загрузка…' : 'Отправить'}</button>
-            </form>
-            {error && <p role="alert" className="error-message">{error}</p>}
-        </section>
-    )
-}
-
-export default function WellnessPanel({ api, onName, onLogout }: { api: Api; onName: (name: string) => void; onLogout: () => void }) {
-    const [section, setSection] = useState<'activity' | 'air' | 'assistant' | 'settings' | 'sos'>('activity')
+export default function WellnessPanel({ api, onName, onTheme, onLogout }: {
+    api: Api; onName: (name: string) => void; onTheme: (theme: Appearance) => void; onLogout: () => void
+}) {
+    const [section, setSection] = useState<'settings' | 'sos'>('settings')
     const [account, setAccount] = useState<Account>()
     const [contacts, setContacts] = useState<Contact[]>([])
     const [events, setEvents] = useState<Sos[]>([])
@@ -205,7 +183,7 @@ export default function WellnessPanel({ api, onName, onLogout }: { api: Api; onN
         setContacts(savedContacts); setEvents(history)
     }
 
-    const tabs = [['activity', 'Шаги'], ['air', 'Воздух'], ['assistant', 'AI Assistant'], ['settings', 'Настройки'], ['sos', 'Экстренные контакты']] as const
+    const tabs = [['settings', 'Настройки аккаунта'], ['sos', 'Экстренные контакты']] as const
     return (
         <>
             <nav className="wellness-tabs" aria-label="Разделы SmartHealth">
@@ -214,22 +192,24 @@ export default function WellnessPanel({ api, onName, onLogout }: { api: Api; onN
                         onClick={() => { setSection(id); if (id === 'sos') void action(loadSos) }}>{text}</button>
                 ))}
             </nav>
-            {section === 'activity' && <ActivityPanel api={api} />}
-            {section === 'air' && <AirPanel api={api} />}
-            {section === 'assistant' && <AssistantPanel api={api} language={account?.preferences.language ?? 'ru'} />}
             {section === 'settings' && account && (
                 <section className="wellness-card">
                     <h2>Настройки аккаунта</h2>
                     <p>{account.google_linked ? 'Аккаунт Google привязан.' : 'Аккаунт Google ещё не привязан.'}</p>
                     <form onSubmit={(event) => { event.preventDefault(); void action(async () => {
                         const updated = await api<Account>('/settings', 'PUT', { name: account.name, preferences: account.preferences })
-                        setAccount(updated); onName(updated.name); setNotice('Настройки сохранены.')
+                        setAccount(updated); onName(updated.name); onTheme(updated.preferences.theme ?? 'light'); setNotice('Настройки сохранены.')
                     }) }}>
                         <label>Имя <input value={account.name} maxLength={100} required onChange={(event) => setAccount({ ...account, name: event.target.value })} /></label>
                         <label>Язык ответов ассистента
                             <select value={account.preferences.language} onChange={(event) => setAccount({ ...account, preferences: {
                                 ...account.preferences, language: event.target.value as Preferences['language'],
                             } })}><option value="ru">Русский</option><option value="kk">Қазақша</option><option value="en">English</option></select>
+                        </label>
+                        <label>Тема оформления
+                            <select value={account.preferences.theme ?? 'light'} onChange={(event) => setAccount({ ...account, preferences: {
+                                ...account.preferences, theme: event.target.value as Appearance,
+                            } })}><option value="light">Светлая</option><option value="contrast">Повышенный контраст</option></select>
                         </label>
                         <fieldset>
                             <legend>Push-уведомления</legend>

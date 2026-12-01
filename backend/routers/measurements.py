@@ -1,6 +1,8 @@
 import hashlib
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import (
     APIRouter,
@@ -10,7 +12,7 @@ from fastapi import (
     Query,
     status,
 )
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
@@ -60,7 +62,7 @@ def record_measurement(
         expected_hash,
     )
 
-    if not device_key or bracelet is None or not key_is_valid:
+    if not device_key or bracelet is None or bracelet.detached_at or not key_is_valid:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Неверный ID браслета или ключ устройства",
@@ -208,3 +210,44 @@ def get_measurement_history(
     )
 
     return db.scalars(statement).all()
+
+
+@router.get("/{bracelet_id}/health-summary")
+def health_summary(
+    bracelet_id: int,
+    metric: Literal["heart_rate", "spo2"] = "heart_rate",
+    period: Literal["day", "week", "month", "year"] = "day",
+    day: date | None = None,
+    offset: int = Query(default=0, ge=0, le=100000),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if db.scalar(select(Bracelet.id).where(Bracelet.id == bracelet_id, Bracelet.user_id == user.id)) is None:
+        raise HTTPException(404, "Браслет не найден")
+    zone = ZoneInfo(user.activity_time_zone)
+    now = datetime.now(zone)
+    selected = day or now.date()
+    delta, bucket = {"day": (0, "hour"), "week": (6, "day"), "month": (29, "day"), "year": (364, "month")}[period]
+    if not now.date() - timedelta(days=3650) <= selected <= now.date():
+        raise HTTPException(422, "Дата вне доступной истории измерений.")
+    start = datetime.combine(selected - timedelta(days=delta), time.min, zone)
+    end = datetime.combine(selected + timedelta(days=1), time.min, zone)
+    value = Measurement.heart_rate if metric == "heart_rate" else Measurement.spo2
+    conditions = (
+        Measurement.bracelet_id == bracelet_id, Measurement.measured_at >= start,
+        Measurement.measured_at < end, Measurement.measured_at <= now, value.is_not(None),
+    )
+    minimum, maximum, average, count = db.execute(
+        select(func.min(value), func.max(value), func.avg(value), func.count()).where(*conditions)
+    ).one()
+    bucket_time = func.date_trunc(bucket, func.timezone(str(zone), Measurement.measured_at))
+    points = db.execute(select(bucket_time, func.avg(value)).where(*conditions).group_by(bucket_time).order_by(bucket_time))
+    measurements = db.execute(select(Measurement.measured_at, value).where(*conditions).order_by(
+        Measurement.measured_at.desc(), Measurement.id.desc(),
+    ).offset(offset).limit(50))
+    return {
+        "minimum": minimum, "maximum": maximum, "average": round(average, 1) if average is not None else None,
+        "count": count, "time_zone": str(zone),
+        "points": [{"time": point.isoformat(), "value": round(result, 1)} for point, result in points],
+        "measurements": [{"time": sample, "value": result} for sample, result in measurements],
+    }

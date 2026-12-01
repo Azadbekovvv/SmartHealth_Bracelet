@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { createZoneChannels } from './zone-tracker';
 import { wellnessApi } from './wellness-api';
 
 let activePushToken: string | undefined;
@@ -9,6 +10,7 @@ export async function registerPush() {
   if (!projectId) throw new Error('Push пока не настроен. Укажи EAS Project ID.');
   const push = await import('expo-notifications');
   if (Platform.OS === 'android') {
+    await createZoneChannels();
     await push.setNotificationChannelAsync('smarthealth', { name: 'SmartHealth', importance: push.AndroidImportance.DEFAULT });
   }
   const permission = await push.requestPermissionsAsync();

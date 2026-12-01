@@ -7,8 +7,15 @@ export const API_URL =
 const TOKEN_KEY = 'smarthealth_access_token';
 
 let accessToken: string | null = null;
+const sessionListeners = new Set<() => void>();
+
+export function onSessionChange(listener: () => void) {
+  sessionListeners.add(listener);
+  return () => { sessionListeners.delete(listener); };
+}
 
 export function saveToken(token: string) {
+  const changed = accessToken !== token;
   accessToken = token;
 
   if (Platform.OS === 'web') {
@@ -18,6 +25,7 @@ export function saveToken(token: string) {
       // Если хранилище недоступно, используем память.
     }
   }
+  if (changed) sessionListeners.forEach((listener) => listener());
 }
 
 export function getToken(): string | null {
@@ -42,4 +50,5 @@ export function clearToken() {
       // Токен в памяти уже удалён.
     }
   }
+  sessionListeners.forEach((listener) => listener());
 }

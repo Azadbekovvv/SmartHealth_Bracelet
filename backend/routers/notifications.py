@@ -72,6 +72,13 @@ def get_notifications(
 
     return db.scalars(statement).all()
 
+
+@router.get("/unread-count")
+def unread_count(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return {"count": db.scalar(select(func.count()).select_from(Notification).where(
+        Notification.user_id == user.id, Notification.is_read.is_(False),
+    ))}
+
 @router.patch(
     "/{notification_id}/read",
     response_model=NotificationResponse,

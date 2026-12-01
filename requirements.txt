@@ -9,3 +9,4 @@ email-validator
 alembic
 httpx
 tzdata
+websockets>=15,<18

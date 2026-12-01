@@ -7,14 +7,17 @@ export class WellnessError extends Error {
   }
 }
 
-export async function wellnessApi<T>(path: string, method = 'GET', data?: object): Promise<T> {
+export async function wellnessApi<T>(path: string, method = 'GET', data?: object, signal?: AbortSignal): Promise<T> {
   const token = getToken();
   if (!token) {
     router.replace('/login');
     throw new WellnessError(401, 'Войди в аккаунт.');
   }
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  if (signal?.aborted) abort();
+  const timeout = setTimeout(abort, signal ? 55000 : 12000);
   let response: Response;
   try {
     response = await fetch(API_URL + path, {
@@ -25,6 +28,7 @@ export async function wellnessApi<T>(path: string, method = 'GET', data?: object
     });
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
   }
   if (response.status === 401 && getToken() === token) {
     clearToken();

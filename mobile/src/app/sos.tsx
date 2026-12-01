@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { homeHref } from '../main-navigation';
 import { WellnessButton, WellnessInput, wellnessStyles as styles } from '../components/wellness-ui';
 import { messageOf, wellnessApi } from '../wellness-api';
 
@@ -46,7 +47,7 @@ export default function SosScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#F4F8F7' }}>
       <ScrollView contentContainerStyle={styles.shell} keyboardShouldPersistTaps="handled">
-        <WellnessButton quiet title="Назад" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+        <WellnessButton quiet title="Назад" onPress={() => router.canGoBack() ? router.back() : router.replace(homeHref)} />
         <Text style={styles.heading}>SOS</Text>
         <Text style={styles.note}>Чтобы отправить SOS, нажми физическую кнопку браслета. Получение события зависит от Bluetooth, сети и разрешений. Статус почтового сервиса не гарантирует доставку.</Text>
         <View style={styles.card}>

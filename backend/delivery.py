@@ -62,7 +62,9 @@ def deliver_push() -> None:
         try:
             response = httpx.post(EXPO_SEND, json=[
                 {"to": token, "title": "SmartHealth", "body": "Откройте приложение, чтобы прочитать уведомление.",
-                 "channelId": "smarthealth"}
+                 "channelId": "smarthealth",
+                 **({"channelId": "smarthealth-zone-exit", "sound": "default",
+                     "data": {"geofence": True, "audible": True}} if notification.category == "geofence" else {})}
                 for token in tokens
             ], headers=headers, timeout=5)
             response.raise_for_status()

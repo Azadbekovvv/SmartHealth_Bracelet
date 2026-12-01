@@ -22,6 +22,7 @@ from backend.routers.google_auth import router as google_auth_router
 from backend.routers.activity import router as activity_router
 from backend.routers.air_quality import router as air_quality_router
 from backend.routers.assistant import router as assistant_router
+from backend.routers.planner import router as planner_router
 from backend.routers.settings import router as settings_router
 from backend.routers.device_events import router as device_events_router
 from backend.origins import allowed_origins
@@ -79,6 +80,7 @@ app.include_router(google_auth_router)
 app.include_router(activity_router)
 app.include_router(air_quality_router)
 app.include_router(assistant_router)
+app.include_router(planner_router)
 app.include_router(settings_router)
 app.include_router(device_events_router)
 app.include_router(bracelets_router)

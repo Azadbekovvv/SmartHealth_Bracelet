@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Integer,
+    Index,
     JSON,
     String,
     Text,
@@ -93,6 +94,15 @@ class ActivityDay(Base):
     source: Mapped[str] = mapped_column(String(25))
 
 
+class AssistantChat(Base):
+    __tablename__ = "assistant_chats"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(100))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class AssistantMessage(Base):
     __tablename__ = "assistant_messages"
     __table_args__ = (CheckConstraint("role IN ('user', 'assistant')", name="ck_assistant_role"),)
@@ -101,6 +111,26 @@ class AssistantMessage(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(10))
     text: Mapped[str] = mapped_column(Text)
+    chat_id: Mapped[int | None] = mapped_column(ForeignKey("assistant_chats.id", ondelete="CASCADE"), index=True)
+
+
+class PlannerEntry(Base):
+    __tablename__ = "planner_entries"
+    __table_args__ = (Index("ix_planner_entries_owner_day", "user_id", "day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(12))
+    data: Mapped[dict] = mapped_column(JSON)
+    version: Mapped[int] = mapped_column(default=1)
+
+
+class HabitMark(Base):
+    __tablename__ = "planner_habit_marks"
+
+    habit_id: Mapped[int] = mapped_column(ForeignKey("planner_entries.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
 
 
 class UserPreferences(Base):
@@ -119,6 +149,8 @@ class PushSubscription(Base):
 
 class Bracelet(Base):
     __tablename__ = "bracelets"
+
+    detached_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -368,10 +400,16 @@ class Geofence(Base):
         Integer,
         primary_key=True,
     )
-    bracelet_id: Mapped[int] = mapped_column(
+    bracelet_id: Mapped[int | None] = mapped_column(
         ForeignKey("bracelets.id"),
         unique=True,
     )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    tracking_key: Mapped[str | None] = mapped_column(String(48))
+    stable_region: Mapped[str | None] = mapped_column(String(8))
+    candidate_region: Mapped[str | None] = mapped_column(String(8))
+    candidate_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     name: Mapped[str] = mapped_column(String(100))
     center_latitude: Mapped[float] = mapped_column(Float)
     center_longitude: Mapped[float] = mapped_column(Float)
@@ -397,6 +435,30 @@ class Geofence(Base):
     last_evaluated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
     )
+
+class GeofenceMonitor(Base):
+    __tablename__ = "geofence_monitors"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    tracker_id: Mapped[str] = mapped_column(String(36))
+    source: Mapped[str] = mapped_column(String(8))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class GeofenceEvent(Base):
+    __tablename__ = "geofence_events"
+    __table_args__ = (Index("ix_geofence_events_owner_id", "user_id", "id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    zone_id: Mapped[int] = mapped_column(ForeignKey("geofences.id"))
+    zone_name: Mapped[str] = mapped_column(String(100))
+    transition: Mapped[str] = mapped_column(String(8))
+    source: Mapped[str] = mapped_column(String(8))
+    distance_m: Mapped[float] = mapped_column(Float)
+    accuracy_m: Mapped[float] = mapped_column(Float)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
 
 class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"

@@ -67,6 +67,7 @@ class BraceletCreate(BaseModel):
 
 
 class BraceletResponse(BaseModel):
+    detached_at: datetime | None = None
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -265,7 +266,7 @@ class GeofenceResponse(GeofenceSave):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    bracelet_id: int
+    bracelet_id: int | None
     created_at: datetime
 
 class GeofenceStatusResponse(BaseModel):

@@ -1,18 +1,26 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Activity, Watch, LogOut } from 'lucide-react'
-import MeasurementsPanel from './MeasurementsPanel'
+import { Activity, Bell, CalendarDays, House, Sparkles, UserRound, Watch, LogOut } from 'lucide-react'
 import NotificationsPanel from './NotificationsPanel'
-import LocationPanel from './LocationPanel'
 import AlertRulesPanel from './AlertRulesPanel'
-import WellnessPanel from './WellnessPanel'
+import WellnessPanel, { ActivityPanel, AirPanel } from './WellnessPanel'
+import type { Appearance } from './WellnessPanel'
+import AssistantPage from './AssistantPage'
+import PlannerPanel from './PlannerPanel'
+import { HealthDashboard, HealthHistory } from './HealthDashboard'
+import type { Device, Metric } from './HealthDashboard'
+import { createBrowserTracker } from '../../../shared/browser-geofencing'
+import '../SmartHealth.css'
 
-type Bracelet = {
-    id: number
-    name: string
-    serial_number: string
-    last_seen_at: string | null
-}
+const MeasurementsPanel = lazy(() => import('./MeasurementsPanel'))
+const LocationPanel = lazy(() => import('./LocationPanel'))
+const SafeZonesPage = lazy(() => import('./SafeZonesPage'))
+
+type View = 'home' | 'activity' | 'planner' | 'ai' | 'profile' | 'bracelet' | 'health' | 'notifications' | 'safe-zones'
+const mainNav = [
+    ['home', 'Главная', House], ['activity', 'Активность', Activity], ['planner', 'Мой день', CalendarDays],
+    ['ai', 'AI', Sparkles], ['profile', 'Профиль', UserRound],
+] as const
 
 type Props = {
     token: string
@@ -36,7 +44,7 @@ export default function BraceletsPage({
     onName,
     onLogout,
 }: Props) {
-    const [bracelets, setBracelets] = useState<Bracelet[]>([])
+    const [bracelets, setBracelets] = useState<Device[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [reload, setReload] = useState(0)
@@ -47,12 +55,24 @@ export default function BraceletsPage({
     const [createdKey, setCreatedKey] = useState('')
     const [selectedBraceletId, setSelectedBraceletId] =
         useState<number | null>(null)
+    const [view, setView] = useState<View>('home')
+    const [visitedPlanner, setVisitedPlanner] = useState(false)
+    const [unread, setUnread] = useState<number>()
+    const [allowTestDevice, setAllowTestDevice] = useState(false)
+    const [detachId, setDetachId] = useState<number>()
+    const [detaching, setDetaching] = useState(false)
+    const [metric, setMetric] = useState<Metric>('heart_rate')
+    const [historyId, setHistoryId] = useState<number>()
+    const [activity, setActivity] = useState<{ current_streak: number; longest_streak: number; month: { days_goal_reached: number } }>()
+    const [hour, setHour] = useState(() => new Date().getHours())
+    const [theme, setTheme] = useState<Appearance>('light')
 
-    const wellnessApi = useCallback(async <T,>(path: string, method = 'GET', data?: object): Promise<T> => {
+    const wellnessApi = useCallback(async <T,>(path: string, method = 'GET', data?: object, signal?: AbortSignal): Promise<T> => {
         const response = await fetch(API_URL + path, {
             method,
             headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
             body: data ? JSON.stringify(data) : undefined,
+            signal,
         })
         if (response.status === 401) {
             onLogout()
@@ -60,9 +80,36 @@ export default function BraceletsPage({
         }
         if (response.status === 204) return undefined as T
         const body = await response.json().catch(() => null)
-        if (!response.ok) throw new Error(typeof body?.detail === 'string' ? body.detail : 'Не удалось выполнить запрос.')
+        if (!response.ok) throw Object.assign(new Error(typeof body?.detail === 'string' ? body.detail : 'Не удалось выполнить запрос.'), { status: response.status })
         return body as T
     }, [token, onLogout])
+    const zoneTracker = useMemo(() => createBrowserTracker(wellnessApi), [wellnessApi])
+    const tracking = useSyncExternalStore(zoneTracker.subscribe, zoneTracker.getSnapshot)
+    useEffect(() => () => zoneTracker.stop(), [zoneTracker])
+
+    useEffect(() => {
+        let active = true
+        void wellnessApi<{ preferences: { theme?: Appearance } }>('/settings')
+            .then(({ preferences }) => { if (active) setTheme(preferences.theme ?? 'light') }).catch(() => {})
+        return () => { active = false }
+    }, [wellnessApi])
+
+    useEffect(() => {
+        if (view !== 'home') return
+        let active = true
+        void wellnessApi<{ count: number }>('/notifications/unread-count')
+            .then(({ count }) => { if (active) setUnread(count) }).catch(() => {})
+        return () => { active = false }
+    }, [wellnessApi, view])
+
+    useEffect(() => {
+        let active = true
+        if (view === 'bracelet') void wellnessApi<{ test_creation: boolean }>('/bracelets/capabilities')
+            .then(({ test_creation }) => { if (active) setAllowTestDevice(test_creation) }).catch(() => {})
+        if (view === 'profile') void wellnessApi<typeof activity>('/activity')
+            .then((result) => { if (active) setActivity(result) }).catch(() => {})
+        return () => { active = false }
+    }, [wellnessApi, view])
 
     useEffect(() => {
         const controller = new AbortController()
@@ -90,7 +137,7 @@ export default function BraceletsPage({
                     )
                 }
 
-                const data: Bracelet[] = await response.json()
+                const data: Device[] = await response.json()
 
                 if (!Array.isArray(data)) {
                     throw new Error('Сервер вернул неожиданный формат данных.')
@@ -184,38 +231,91 @@ export default function BraceletsPage({
         }
     }
 
+    function show(section: View) {
+        setView(section)
+        if (section === 'home') setHour(new Date().getHours())
+        if (section === 'planner') setVisitedPlanner(true)
+        window.scrollTo(0, 0)
+    }
+    function showHistory(nextMetric: Metric, id?: number) {
+        setMetric(nextMetric); setHistoryId(id); show('health')
+    }
+    async function detach(id: number) {
+        if (detaching) return
+        if (detachId !== id) { setDetachId(id); return }
+        setDetaching(true); setCreateError('')
+        try { await wellnessApi('/bracelets/' + id + '/detach', 'POST'); setDetachId(undefined); setReload(reload + 1) }
+        catch (reason) { setCreateError(reason instanceof Error ? reason.message : 'Не удалось отвязать устройство.') }
+        finally { setDetaching(false) }
+    }
+    const activeDevice = bracelets.find((device) => !device.detached_at)
+    const greeting = hour < 6 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер'
+
     return (
-        <div className="dashboard">
+        <div className="dashboard sh-app" data-theme={theme}>
+            <nav className="sh-nav" aria-label="Основная навигация">
+                {mainNav.map(([id, label, Icon]) => <button key={id} type="button" aria-current={view === id ? 'page' : undefined}
+                    onClick={() => show(id)}><Icon size={22} aria-hidden="true" /><span>{label}</span></button>)}
+            </nav>
             <header className="dashboard-header">
                 <div className="dashboard-brand">
                     <Activity size={25} />
-                    <strong>SmartHealth.</strong>
+                    <strong>SmartHealth</strong>
                 </div>
 
                 <button
-                    className="secondary-button"
+                    className="secondary-button sh-bell"
                     type="button"
-                    onClick={onLogout}
+                    onClick={() => show('notifications')}
+                    aria-label={`Уведомления${unread ? ', непрочитанных ' + unread : ''}`}
                 >
-                    <LogOut size={17} />
-                    Выйти
+                    <Bell size={22} aria-hidden="true" />
+                    {!!unread && unread}
                 </button>
             </header>
 
             <main className="dashboard-content">
-                <span className="form-label">ЛИЧНЫЙ КАБИНЕТ</span>
-
-                <h1>Привет, {userName}!</h1>
-
-                <p className="form-description">
-                    Здесь находятся браслеты, привязанные к твоему аккаунту.
-                </p>
-
-                {accountPanel}
-                <WellnessPanel api={wellnessApi} onName={onName} onLogout={onLogout} />
-
+                {!!tracking.exits.length && <div className="wellness-card" role="alert">
+                    {tracking.exits.map((event) => <p key={event.id}>Выход из безопасной зоны «{event.zone_name}»</p>)}
+                    <button className="secondary-button" type="button" onClick={zoneTracker.dismiss}>Закрыть</button>
+                </div>}
+                {view === 'home' && <>
+                    <h1>{greeting}, {userName}!</h1>
+                    {loading ? <p role="status">Загружаем аккаунт…</p> : error ? <p role="alert" className="error-message">{error}</p>
+                        : <HealthDashboard api={wellnessApi} device={activeDevice} openDevice={() => show('bracelet')} openHealth={(value) => showHistory(value)} />}
+                    <AirPanel api={wellnessApi} />
+                </>}
+                {view === 'activity' && <><h1>Активность</h1><ActivityPanel api={wellnessApi} /></>}
+                {visitedPlanner && <div hidden={view !== 'planner'} className="sh-section"><PlannerPanel api={wellnessApi} /></div>}
+                {view === 'ai' && <AssistantPage api={wellnessApi} />}
+                {view === 'profile' && <>
+                    <h1>Профиль</h1>
+                    <section className="wellness-card">
+                        <span className="sh-avatar" aria-hidden="true">{userName.trim().slice(0, 1).toUpperCase()}</span>
+                        <h2>{userName}</h2>
+                        {activity && <p>Серия {activity.current_streak} дн. · Рекорд {activity.longest_streak} дн. · Целей за месяц {activity.month.days_goal_reached}</p>}
+                        <div className="wellness-tabs">
+                            <button className="secondary-button" type="button" onClick={() => show('bracelet')}>Мой браслет</button>
+                            <button className="secondary-button" type="button" onClick={() => showHistory('heart_rate')}>История здоровья</button>
+                            <button className="secondary-button" type="button" onClick={() => show('activity')}>Активность и достижения</button>
+                            <button className="secondary-button" type="button" onClick={() => show('notifications')}>Уведомления</button>
+                            <button className="secondary-button" type="button" onClick={() => show('safe-zones')}>Безопасные зоны</button>
+                        </div>
+                        <details><summary>Помощь и о приложении</summary><p>SmartHealth 2.0. Для BLE и биометрии используй мобильное приложение.</p></details>
+                        {accountPanel}
+                    </section>
+                    <WellnessPanel api={wellnessApi} onName={onName} onTheme={setTheme} onLogout={onLogout} />
+                    <button className="secondary-button" type="button" onClick={onLogout}><LogOut size={18} /> Выйти</button>
+                </>}
+                {view === 'health' && <HealthHistory api={wellnessApi} initial={metric}
+                    device={historyId ? bracelets.find((device) => device.id === historyId) : activeDevice ?? bracelets[0]} />}
+                {view === 'notifications' && <NotificationsPanel token={token} />}
+                {view === 'safe-zones' && <Suspense fallback={<p role="status">Загружаем безопасные зоны…</p>}>
+                    <SafeZonesPage api={wellnessApi} tracker={zoneTracker} onBack={() => show('profile')} />
+                </Suspense>}
+                {view === 'bracelet' && <>
                 <div className="section-heading">
-                    <h2>Мои браслеты</h2>
+                    <h1>Мой браслет</h1>
 
                     <button
                         className="secondary-button"
@@ -227,12 +327,12 @@ export default function BraceletsPage({
                     </button>
                 </div>
 
-                <form
+                {allowTestDevice && <form
                     className="create-bracelet-form"
                     onSubmit={handleCreate}
                 >
                     <label htmlFor="bracelet-name">
-                        Название нового браслета
+                        Название тестовой записи
                     </label>
 
                     <input
@@ -250,7 +350,7 @@ export default function BraceletsPage({
                         type="submit"
                         disabled={creating || !name.trim()}
                     >
-                        {creating ? 'Создаём…' : 'Добавить браслет'}
+                        {creating ? 'Создаём…' : 'Создать тестовую запись'}
                     </button>
 
                     {createError && (
@@ -258,7 +358,7 @@ export default function BraceletsPage({
                             {createError}
                         </div>
                     )}
-                </form>
+                </form>}
 
                 {createdKey && (
                     <section
@@ -300,6 +400,7 @@ export default function BraceletsPage({
                         <Watch size={30} />
                         <h3>Браслетов пока нет</h3>
                         <p>У этого аккаунта ещё нет привязанных устройств.</p>
+                        <p>Bluetooth и синхронизация доступны в нативном приложении с зарегистрированным устройством SmartHealth.</p>
                     </div>
                 )}
 
@@ -314,7 +415,8 @@ export default function BraceletsPage({
                                     <Watch size={27} />
                                 </span>
 
-                                <h3>{bracelet.name}</h3>
+                                <h2>{bracelet.name}</h2>
+                                <p>{bracelet.detached_at ? 'Устройство отвязано. История доступна.' : 'Bluetooth доступен в мобильном приложении.'}</p>
 
                                 <p>
                                     Серийный номер: {bracelet.serial_number}
@@ -338,7 +440,7 @@ export default function BraceletsPage({
                                 </button>
 
                                 {selectedBraceletId === bracelet.id && (
-                                    <>
+                                    <Suspense fallback={<p role="status">Загружаем данные браслета…</p>}>
                                         <MeasurementsPanel
                                             braceletId={bracelet.id}
                                             token={token}
@@ -352,8 +454,16 @@ export default function BraceletsPage({
                                             braceletId={bracelet.id}
                                             token={token}
                                         />
-                                    </>
+                                    </Suspense>
                                 )}
+
+                                <button className="secondary-button" type="button" onClick={() => showHistory('heart_rate', bracelet.id)}>История здоровья</button>
+                                {!bracelet.detached_at && <div className="wellness-tabs">
+                                    <button className="secondary-button" type="button" disabled={detaching} onClick={() => void detach(bracelet.id)}>
+                                        {detachId === bracelet.id ? 'Подтвердить отвязку' : 'Отвязать устройство'}
+                                    </button>
+                                    {detachId === bracelet.id && <button className="secondary-button" type="button" onClick={() => setDetachId(undefined)}>Отмена</button>}
+                                </div>}
 
                                 <div className="last-seen">
                                     Последняя связь:
@@ -369,7 +479,8 @@ export default function BraceletsPage({
                         ))}
                     </div>
                 )}
-                <NotificationsPanel token={token} />
+                {!allowTestDevice && createError && <p role="alert" className="error-message">{createError}</p>}
+                </>}
             </main>
         </div>
     )
