@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Activity, Check, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from 'lucide-react'
-import braceletArt from '../../mobile/assets/images/bracelet-render.png'
+import braceletArt from "./assets/bracelet-render.png";
 import './App.css'
 import BraceletsPage from './pages/BraceletsPage'
 import GoogleButton, { GOOGLE_CLIENT_ID } from './pages/GoogleButton'

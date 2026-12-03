@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Activity, Bell, CalendarDays, ChevronRight, Footprints, HeartPulse, House, MapPin, Sparkles, UserRound, Watch, LogOut } from 'lucide-react'
-import braceletArt from '../../../mobile/assets/images/bracelet-render.png'
+import braceletArt from '../assets/bracelet-render.png'
 import NotificationsPanel from './NotificationsPanel'
 import AlertRulesPanel from './AlertRulesPanel'
 import WellnessPanel, { ActivityPanel, AirPanel } from './WellnessPanel'
