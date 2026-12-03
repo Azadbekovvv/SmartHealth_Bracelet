@@ -1,8 +1,13 @@
+import { ScreenBackdrop } from '../../components/screen-backdrop';
+import { palette } from '../../smarthealth-theme';
+import { Image } from 'expo-image';
+import { SymbolView } from 'expo-symbols';
 
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,6 +22,7 @@ import {
   supportsLocalDictation,
 } from '../../../../shared/on-device-speech';
 import { mainScreenStyles } from '../../components/main-screen-styles';
+import { GlowPulse, Reveal } from '../../components/smarthealth-motion';
 import {
   WellnessButton,
   WellnessInput,
@@ -433,6 +439,7 @@ export default function AssistantScreen() {
           : response.messages,
       );
 
+      console.log('SMARTHEALTH AI MODE:', response.mode);
       setMode(response.mode);
       setDraft('');
     } catch (reason) {
@@ -537,6 +544,7 @@ export default function AssistantScreen() {
       style={mainScreenStyles.safeArea}
       edges={['top', 'left', 'right']}
     >
+      <ScreenBackdrop bottom />
       <KeyboardAvoidingView
         style={mainScreenStyles.column}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -555,9 +563,10 @@ export default function AssistantScreen() {
             AI Assistant
           </Text>
 
-          <View style={chatStyles.avatar}>
-            <Text style={chatStyles.avatarText}>✧</Text>
-          </View>
+          <GlowPulse style={chatStyles.avatar}>
+            <Image source={require('../../../assets/images/ai-orb.png')} style={StyleSheet.absoluteFill} />
+            <SymbolView name={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} size={29} tintColor={palette.text} />
+          </GlowPulse>
 
           <View style={styles.row}>
             {languages.map(([id, label]) => (
@@ -580,7 +589,7 @@ export default function AssistantScreen() {
           />
 
           {showThreads ? (
-            <View style={styles.card}>
+            <Reveal style={styles.card}>
               <View style={styles.row}>
                 <WellnessButton
                   title={text.oldHistory}
@@ -649,7 +658,7 @@ export default function AssistantScreen() {
                   />
                 ) : null}
               </View>
-            </View>
+            </Reveal>
           ) : null}
 
           <View style={styles.card}>
@@ -771,10 +780,11 @@ export default function AssistantScreen() {
           ) : null}
 
           {messages.map((message) => (
-            <View
+            <Reveal
               key={message.id}
               style={[
                 styles.card,
+                chatStyles.message,
                 message.role === 'user'
                   ? chatStyles.userMessage
                   : null,
@@ -789,8 +799,12 @@ export default function AssistantScreen() {
               <Text style={styles.text}>
                 {message.text}
               </Text>
-            </View>
+            </Reveal>
           ))}
+          {sending && <View style={styles.row} accessibilityLiveRegion="polite">
+            <ActivityIndicator color={palette.purple} />
+            <Text style={styles.note}>{text.sending}</Text>
+          </View>}
         </ScrollView>
 
         <View style={chatStyles.composer}>
@@ -852,30 +866,28 @@ export default function AssistantScreen() {
 const chatStyles = StyleSheet.create({
   avatar: {
     alignSelf: 'center',
-    width: 96,
-    height: 96,
-    backgroundColor: '#8B5CF6',
-    borderRadius: 48,
+    width: 138,
+    height: 138,
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: '0 6px 24px #8B5CF655',
   },
-  avatarText: {
-    fontSize: 44,
-    color: '#E5F2FF',
+  message: {
+    maxWidth: '94%',
+    alignSelf: 'flex-start',
   },
   userMessage: {
     alignSelf: 'flex-end',
     maxWidth: '90%',
-    backgroundColor: '#E5F3EF',
+    backgroundColor: palette.emeraldDark,
+    backgroundImage: 'linear-gradient(145deg, #174739, #12342F)',
   },
   composer: {
     gap: 8,
     paddingVertical: 12,
     paddingHorizontal: 20,
-    backgroundColor: '#F4F8F7',
+    backgroundColor: palette.background,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#BFD4CF',
+    borderTopColor: palette.border,
   },
   input: {
     minHeight: 46,

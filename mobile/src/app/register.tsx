@@ -1,3 +1,7 @@
+import { AuthBrand, PasswordField } from '../components/auth-fields';
+import { MotionPressable, Reveal } from '../components/smarthealth-motion';
+import { ScreenBackdrop } from '../components/screen-backdrop';
+import { palette, primaryGradient } from '../smarthealth-theme';
 import { Link } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
@@ -9,7 +13,6 @@ import {
     StyleSheet,
     Text,
     TextInput,
-    View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { API_URL } from '../session';
@@ -108,6 +111,7 @@ export default function RegisterScreen() {
 
     return (
         <SafeAreaView style={styles.safeArea}>
+            <ScreenBackdrop />
             <KeyboardAvoidingView
                 style={styles.flex}
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -116,8 +120,8 @@ export default function RegisterScreen() {
                     contentContainerStyle={styles.content}
                     keyboardShouldPersistTaps="handled"
                 >
-                    <View style={styles.card}>
-                        <Text style={styles.brand}>♡ SmartHealth</Text>
+                    <Reveal style={styles.card}>
+                        <AuthBrand />
 
                         {created ? (
                             <>
@@ -127,12 +131,12 @@ export default function RegisterScreen() {
                                 </Text>
 
                                 <Link href="/login" asChild>
-                                    <Pressable
+                                    <MotionPressable
                                         accessibilityRole="button"
                                         style={styles.button}
                                     >
                                         <Text style={styles.buttonText}>Перейти ко входу</Text>
-                                    </Pressable>
+                                    </MotionPressable>
                                 </Link>
                             </>
                         ) : (
@@ -147,7 +151,7 @@ export default function RegisterScreen() {
                                     accessibilityLabel="Имя"
                                     style={styles.input}
                                     placeholder="Как тебя зовут?"
-                                    placeholderTextColor="#82938E"
+                                    placeholderTextColor={palette.muted}
                                     autoComplete="name"
                                     textContentType="name"
                                     value={name}
@@ -160,7 +164,7 @@ export default function RegisterScreen() {
                                     accessibilityLabel="Email"
                                     style={styles.input}
                                     placeholder="name@example.com"
-                                    placeholderTextColor="#82938E"
+                                    placeholderTextColor={palette.muted}
                                     keyboardType="email-address"
                                     autoCapitalize="none"
                                     autoCorrect={false}
@@ -172,12 +176,11 @@ export default function RegisterScreen() {
                                 />
 
                                 <Text style={styles.label}>Пароль</Text>
-                                <TextInput
+                                <PasswordField
                                     accessibilityLabel="Пароль"
                                     style={styles.input}
                                     placeholder="Минимум 8 символов"
-                                    placeholderTextColor="#82938E"
-                                    secureTextEntry
+                                    placeholderTextColor={palette.muted}
                                     autoCapitalize="none"
                                     autoCorrect={false}
                                     autoComplete="new-password"
@@ -188,12 +191,11 @@ export default function RegisterScreen() {
                                 />
 
                                 <Text style={styles.label}>Повтори пароль</Text>
-                                <TextInput
+                                <PasswordField
                                     accessibilityLabel="Подтверждение пароля"
                                     style={styles.input}
                                     placeholder="Введи пароль ещё раз"
-                                    placeholderTextColor="#82938E"
-                                    secureTextEntry
+                                    placeholderTextColor={palette.muted}
                                     autoCapitalize="none"
                                     autoCorrect={false}
                                     autoComplete="new-password"
@@ -221,7 +223,7 @@ export default function RegisterScreen() {
                                     }}><Text style={styles.link}>Запросить новый код</Text></Pressable>
                                 </>}
 
-                                <Pressable
+                                <MotionPressable
                                     accessibilityRole="button"
                                     disabled={loading}
                                     onPress={() => void handleRegister()}
@@ -235,14 +237,14 @@ export default function RegisterScreen() {
                                     ) : (
                                         <Text style={styles.buttonText}>{confirmationRequested ? 'Подтвердить email' : 'Получить код регистрации'}</Text>
                                     )}
-                                </Pressable>
+                                </MotionPressable>
 
                                 <Link href="/login" style={styles.link}>
                                     Уже есть аккаунт? Войти
                                 </Link>
                             </>
                         )}
-                    </View>
+                    </Reveal>
                 </ScrollView>
             </KeyboardAvoidingView>
         </SafeAreaView>
@@ -253,7 +255,7 @@ const styles = StyleSheet.create({
     flex: { flex: 1 },
     safeArea: {
         flex: 1,
-        backgroundColor: '#F4F8F7',
+        backgroundColor: palette.background,
     },
     content: {
         flexGrow: 1,
@@ -264,31 +266,26 @@ const styles = StyleSheet.create({
         width: '100%',
         maxWidth: 440,
         alignSelf: 'center',
-        backgroundColor: '#FFFFFF',
-        borderRadius: 28,
-        padding: 24,
+        backgroundColor: palette.surface,
+        borderRadius: 22,
+        padding: 22,
+        boxShadow: '0 16px 44px #02090966',
         borderWidth: 1,
-        borderColor: '#E1ECE7',
-    },
-    brand: {
-        color: '#087F70',
-        fontSize: 25,
-        fontWeight: '800',
-        marginBottom: 28,
+        borderColor: palette.border,
     },
     title: {
-        color: '#163442',
+        color: palette.text,
         fontSize: 28,
         fontWeight: '800',
         marginBottom: 12,
     },
     description: {
-        color: '#6C7F87',
+        color: palette.muted,
         fontSize: 15,
         lineHeight: 23,
     },
     label: {
-        color: '#34534F',
+        color: palette.text,
         fontSize: 14,
         fontWeight: '600',
         marginTop: 20,
@@ -297,17 +294,18 @@ const styles = StyleSheet.create({
     input: {
         minHeight: 52,
         borderWidth: 1,
-        borderColor: '#D8E5DF',
+        borderColor: palette.border,
         borderRadius: 14,
         paddingHorizontal: 15,
         paddingVertical: 13,
         fontSize: 16,
-        color: '#163442',
-        backgroundColor: '#FAFCFB',
+        color: palette.text,
+        backgroundColor: palette.surfaceRaised,
     },
     button: {
+        backgroundImage: primaryGradient,
         minHeight: 54,
-        backgroundColor: '#087F70',
+        backgroundColor: palette.emerald,
         borderRadius: 15,
         alignItems: 'center',
         justifyContent: 'center',
@@ -315,22 +313,22 @@ const styles = StyleSheet.create({
         marginTop: 24,
     },
     buttonText: {
-        color: '#FFFFFF',
+        color: palette.text,
         fontSize: 16,
         fontWeight: '700',
         textAlign: 'center',
     },
     disabled: { opacity: 0.65 },
     link: {
-        color: '#087F70',
+        color: palette.accent,
         fontSize: 14,
         textAlign: 'center',
         paddingVertical: 16,
         marginTop: 8,
     },
     error: {
-        color: '#A93434',
-        backgroundColor: '#FFF0F0',
+        color: palette.danger,
+        backgroundColor: palette.dangerSurface,
         padding: 13,
         borderRadius: 12,
         marginTop: 18,

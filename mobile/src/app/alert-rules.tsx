@@ -1,3 +1,5 @@
+import { ScreenBackdrop } from '../components/screen-backdrop';
+import { palette, cardGradient, primaryGradient } from '../smarthealth-theme';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -375,6 +377,7 @@ export default function AlertRulesScreen() {
 
     return (
         <SafeAreaView style={styles.safeArea}>
+            <ScreenBackdrop bottom />
             <View style={styles.container}>
                 <View style={styles.header}>
                     <Pressable onPress={() => router.replace(homeHref)}>
@@ -404,7 +407,7 @@ export default function AlertRulesScreen() {
                             <Text style={styles.note}>Браслет №{braceletId}</Text>
 
                             {loading ? (
-                                <ActivityIndicator color="#087F70" />
+                                <ActivityIndicator color={palette.accent} />
                             ) : null}
 
                             {error ? (
@@ -594,7 +597,7 @@ export default function AlertRulesScreen() {
 }
 
 const styles = StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: '#F4F8F7' },
+    safeArea: { flex: 1, backgroundColor: palette.background },
     container: {
         flex: 1,
         width: '100%',
@@ -608,16 +611,17 @@ const styles = StyleSheet.create({
         paddingVertical: 14,
     },
     content: { padding: 22, paddingBottom: 40, gap: 16 },
-    title: { fontSize: 28, fontWeight: '800', color: '#163442' },
-    subtitle: { fontSize: 19, fontWeight: '700', color: '#163442' },
-    label: { fontSize: 14, fontWeight: '600', color: '#34534F' },
-    note: { fontSize: 14, lineHeight: 22, color: '#6C7F87' },
+    title: { fontSize: 28, fontWeight: '800', color: palette.text },
+    subtitle: { fontSize: 19, fontWeight: '700', color: palette.text },
+    label: { fontSize: 14, fontWeight: '600', color: palette.text },
+    note: { fontSize: 14, lineHeight: 22, color: palette.muted },
     card: {
+        backgroundImage: cardGradient,
         padding: 20,
         borderRadius: 22,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: palette.surface,
         borderWidth: 1,
-        borderColor: '#E1ECE7',
+        borderColor: palette.border,
         gap: 14,
     },
     row: {
@@ -632,41 +636,42 @@ const styles = StyleSheet.create({
         paddingVertical: 12,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: '#D8E5DF',
+        borderColor: palette.border,
     },
-    selected: { backgroundColor: '#DDF3E9', borderColor: '#087F70' },
-    choiceText: { color: '#28534A', fontWeight: '600' },
+    selected: { backgroundColor: palette.emeraldDark, borderColor: palette.accent },
+    choiceText: { color: palette.accent, fontWeight: '600' },
     input: {
         borderWidth: 1,
-        borderColor: '#D8E5DF',
+        borderColor: palette.border,
         borderRadius: 14,
         padding: 14,
         minHeight: 50,
         fontSize: 16,
-        color: '#163442',
-        backgroundColor: '#FAFCFB',
+        color: palette.text,
+        backgroundColor: palette.surfaceRaised,
     },
     button: {
+        backgroundImage: primaryGradient,
         minHeight: 50,
         padding: 15,
         borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#087F70',
+        backgroundColor: palette.emerald,
     },
-    buttonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
-    link: { color: '#087F70', fontWeight: '600', paddingVertical: 10 },
-    danger: { color: '#A93434', fontWeight: '600', paddingVertical: 10 },
+    buttonText: { color: palette.text, fontWeight: '700', fontSize: 15 },
+    link: { color: palette.accent, fontWeight: '600', paddingVertical: 10 },
+    danger: { color: palette.danger, fontWeight: '600', paddingVertical: 10 },
     error: {
-        color: '#A93434',
-        backgroundColor: '#FFF0F0',
+        color: palette.danger,
+        backgroundColor: palette.dangerSurface,
         padding: 15,
         borderRadius: 14,
         lineHeight: 22,
     },
     success: {
-        color: '#176C59',
-        backgroundColor: '#DDF3E9',
+        color: palette.accent,
+        backgroundColor: palette.emeraldDark,
         padding: 15,
         borderRadius: 14,
     },

@@ -1,3 +1,4 @@
+import { palette } from '../smarthealth-theme';
 import { StyleSheet, Text, View } from 'react-native';
 
 type Points = { id: number; heart_rate?: number | null; spo2?: number | null; battery_level?: number | null };
@@ -30,7 +31,7 @@ export default function TrendChart({ readings }: { readings: Points[] }) {
 
 const styles = StyleSheet.create({
   layout: { gap: 8 },
-  label: { fontSize: 13, color: '#163442', fontWeight: '700' },
+  label: { fontSize: 13, color: palette.text, fontWeight: '700' },
   bars: { height: 36, flexDirection: 'row', gap: 4, alignItems: 'flex-end' },
-  bar: { flex: 1, maxWidth: 30, backgroundColor: '#087F70', borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  bar: { flex: 1, maxWidth: 30, backgroundColor: palette.emerald, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
 });

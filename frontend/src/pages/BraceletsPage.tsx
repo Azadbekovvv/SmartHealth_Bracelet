@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Activity, Bell, CalendarDays, House, Sparkles, UserRound, Watch, LogOut } from 'lucide-react'
+import { Activity, Bell, CalendarDays, ChevronRight, Footprints, HeartPulse, House, MapPin, Sparkles, UserRound, Watch, LogOut } from 'lucide-react'
+import braceletArt from '../../../mobile/assets/images/bracelet-render.png'
 import NotificationsPanel from './NotificationsPanel'
 import AlertRulesPanel from './AlertRulesPanel'
 import WellnessPanel, { ActivityPanel, AirPanel } from './WellnessPanel'
@@ -18,7 +19,7 @@ const SafeZonesPage = lazy(() => import('./SafeZonesPage'))
 
 type View = 'home' | 'activity' | 'planner' | 'ai' | 'profile' | 'bracelet' | 'health' | 'notifications' | 'safe-zones'
 const mainNav = [
-    ['home', 'Главная', House], ['activity', 'Активность', Activity], ['planner', 'Мой день', CalendarDays],
+    ['home', 'Главная', House], ['activity', 'Активность', Footprints], ['planner', 'Мой день', CalendarDays],
     ['ai', 'AI', Sparkles], ['profile', 'Профиль', UserRound],
 ] as const
 
@@ -252,7 +253,7 @@ export default function BraceletsPage({
     const greeting = hour < 6 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер'
 
     return (
-        <div className="dashboard sh-app" data-theme={theme}>
+        <div className="dashboard sh-app" data-theme={theme} data-view={view}>
             <nav className="sh-nav" aria-label="Основная навигация">
                 {mainNav.map(([id, label, Icon]) => <button key={id} type="button" aria-current={view === id ? 'page' : undefined}
                     onClick={() => show(id)}><Icon size={22} aria-hidden="true" /><span>{label}</span></button>)}
@@ -294,12 +295,16 @@ export default function BraceletsPage({
                         <span className="sh-avatar" aria-hidden="true">{userName.trim().slice(0, 1).toUpperCase()}</span>
                         <h2>{userName}</h2>
                         {activity && <p>Серия {activity.current_streak} дн. · Рекорд {activity.longest_streak} дн. · Целей за месяц {activity.month.days_goal_reached}</p>}
-                        <div className="wellness-tabs">
-                            <button className="secondary-button" type="button" onClick={() => show('bracelet')}>Мой браслет</button>
-                            <button className="secondary-button" type="button" onClick={() => showHistory('heart_rate')}>История здоровья</button>
-                            <button className="secondary-button" type="button" onClick={() => show('activity')}>Активность и достижения</button>
-                            <button className="secondary-button" type="button" onClick={() => show('notifications')}>Уведомления</button>
-                            <button className="secondary-button" type="button" onClick={() => show('safe-zones')}>Безопасные зоны</button>
+                        <div className="sh-profile-links">
+                            {([
+                                ['Мой браслет', Watch, () => show('bracelet')],
+                                ['История здоровья', HeartPulse, () => showHistory('heart_rate')],
+                                ['Активность и достижения', Footprints, () => show('activity')],
+                                ['Уведомления', Bell, () => show('notifications')],
+                                ['Безопасные зоны', MapPin, () => show('safe-zones')],
+                            ] as const).map(([label, Icon, action]) => <button key={label} className="secondary-button" type="button" onClick={action}>
+                                <Icon size={18} aria-hidden="true" />{label}<ChevronRight size={17} aria-hidden="true" />
+                            </button>)}
                         </div>
                         <details><summary>Помощь и о приложении</summary><p>SmartHealth 2.0. Для BLE и биометрии используй мобильное приложение.</p></details>
                         {accountPanel}
@@ -326,6 +331,7 @@ export default function BraceletsPage({
                         {loading ? 'Загрузка…' : 'Обновить'}
                     </button>
                 </div>
+                <div className="sh-device-hero"><img src={braceletArt} className="sh-bracelet-art" alt="" /></div>
 
                 {allowTestDevice && <form
                     className="create-bracelet-form"

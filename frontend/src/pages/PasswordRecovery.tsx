@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import PasswordInput from './PasswordInput'
 
 export default function PasswordRecovery({ apiUrl, initialEmail, onBack }: {
     apiUrl: string
@@ -63,10 +64,10 @@ export default function PasswordRecovery({ apiUrl, initialEmail, onBack }: {
                         <input id="recovery-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
                             value={code} maxLength={6} onChange={(event) => setCode(event.target.value)} disabled={busy} required />
                         <label htmlFor="recovery-password">Новый пароль</label>
-                        <input id="recovery-password" type="password" autoComplete="new-password" minLength={8} maxLength={128}
+                        <PasswordInput id="recovery-password" autoComplete="new-password" minLength={8} maxLength={128}
                             value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} required />
                         <label htmlFor="recovery-confirmation">Повтори пароль</label>
-                        <input id="recovery-confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128}
+                        <PasswordInput id="recovery-confirmation" autoComplete="new-password" minLength={8} maxLength={128}
                             value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={busy} required />
                     </>
                 )}

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Flame, Footprints, ShieldCheck, Star, Trophy } from 'lucide-react'
+import ProgressRing from './ProgressRing'
 
 export type Api = <T>(path: string, method?: string, data?: object, signal?: AbortSignal) => Promise<T>
 type Steps = { day: string; steps: number; goal: number; goal_reached: boolean }
@@ -69,22 +71,25 @@ export function ActivityPanel({ api }: { api: Api }) {
 
     return (
         <section className="wellness-card">
-            <div className="sh-ring" role="progressbar" aria-label="Цель по шагам" aria-valuenow={Math.round(progress)}
-                style={{ background: `conic-gradient(#087F70 ${progress}%, #BDECE2 0)` }}>
-                <div><strong>{today?.steps.toLocaleString() ?? '—'}</strong><span>шагов сегодня</span></div>
-            </div>
+            <ProgressRing progress={progress} label="Цель по шагам">
+                <Footprints size={22} aria-hidden="true" /><strong>{today?.steps.toLocaleString() ?? '—'}</strong><span>шагов сегодня</span>
+            </ProgressRing>
             <p>Дневная цель · {activity?.daily_goal.toLocaleString() ?? '10 000'} шагов</p>
             <p>История синхронизируется с поддерживаемого шагомера. В браузере счётчика нет.</p>
             {activity && (
                 <>
-                    <p>{activity.current_streak > 0 ? '🔥 ' : ''}Серия {activity.current_streak} дн. · Рекорд {activity.longest_streak} дн.</p>
+                    <div className="sh-status-grid">
+                        <div><Flame size={20} color="#FFAB58" aria-hidden="true" /><small>Серия</small><strong>{activity.current_streak} дн.</strong></div>
+                        <div><Trophy size={20} color="#FFD16D" aria-hidden="true" /><small>Рекорд</small><strong>{activity.longest_streak} дн.</strong></div>
+                        <div><Star size={20} color="#BB83FF" aria-hidden="true" /><small>Достижения за 30 дней</small><strong>{calendar.filter(({ entry }) => entry?.goal_reached).length}</strong></div>
+                    </div>
                     <p>7 дней · {activity.week.total_steps.toLocaleString()} шагов. 30 дней · {activity.month.total_steps.toLocaleString()} шагов.</p>
                     <h3>График активности</h3>
                     <div className="wellness-tabs">{([[1, 'День'], [7, 'Неделя'], [30, 'Месяц']] as const).map(([days, label]) =>
                         <button key={days} type="button" className="secondary-button" aria-pressed={days === period} onClick={() => setPeriod(days)}>{label}</button>)}</div>
-                    {points.some(({ entry }) => entry) ? <div className="sh-activity-bars">
+                    {points.some(({ entry }) => entry) ? <div className="sh-activity-bars" key={period}>
                         {points.map(({ key, entry }) => <span key={key} title={key + ' · ' + (entry?.steps ?? 'нет данных')}
-                            style={{ height: 4 + (entry?.steps ?? 0) / maximum * 76 }} />)}
+                            data-empty={!entry} style={{ height: 4 + (entry?.steps ?? 0) / maximum * 76 }} />)}
                     </div> : <p>Шагов за этот период пока нет.</p>}
                     <h3>История шагов</h3>
                     {points.filter(({ entry }) => entry).reverse().map(({ key, entry }) => <p key={key}>{key} · {entry?.steps.toLocaleString()} шагов</p>)}
@@ -95,7 +100,6 @@ export function ActivityPanel({ api }: { api: Api }) {
                                 title={key + ' · ' + (entry ? entry.steps + ' шагов' : 'нет данных')}>{key.slice(-2)}</span>
                         ))}
                     </div>
-                    <p>Достижения · {calendar.filter(({ entry }) => entry?.goal_reached).length} целей за последние 30 дней</p>
                     <form onSubmit={(event) => { event.preventDefault(); void save() }}>
                         <label>Цель на день <input type="number" min={1} max={100000} value={goal} onChange={(event) => setGoal(event.target.value)} required /></label>
                         <label>Часовой пояс <input value={zone} onChange={(event) => setZone(event.target.value)} required /></label>
@@ -132,7 +136,7 @@ export function AirPanel({ api }: { api: Api }) {
     }
     return (
         <section className="wellness-card">
-            <h2>Качество воздуха</h2>
+            <h2 className="sh-icon-heading"><ShieldCheck size={22} aria-hidden="true" />Качество воздуха</h2>
             {air && (
                 <>
                     <p><strong>US AQI {air.us_aqi} · {airLabels[air.category]}</strong></p>
@@ -209,7 +213,7 @@ export default function WellnessPanel({ api, onName, onTheme, onLogout }: {
                         <label>Тема оформления
                             <select value={account.preferences.theme ?? 'light'} onChange={(event) => setAccount({ ...account, preferences: {
                                 ...account.preferences, theme: event.target.value as Appearance,
-                            } })}><option value="light">Светлая</option><option value="contrast">Повышенный контраст</option></select>
+                            } })}><option value="light">Тёмная</option><option value="contrast">Повышенный контраст</option></select>
                         </label>
                         <fieldset>
                             <legend>Push-уведомления</legend>

@@ -1,3 +1,5 @@
+import { ScreenBackdrop } from '../components/screen-backdrop';
+import { palette } from '../smarthealth-theme';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, ScrollView, Switch, Text, View } from 'react-native';
@@ -55,7 +57,8 @@ export default function SettingsScreen() {
   const supportsGoogle = googleClientId && (Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F4F8F7' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: palette.background }}>
+      <ScreenBackdrop bottom />
       <ScrollView contentContainerStyle={styles.shell} keyboardShouldPersistTaps="handled">
         <WellnessButton quiet title="Назад" onPress={() => router.back()} />
         <Text style={styles.heading}>Настройки</Text>
@@ -73,7 +76,7 @@ export default function SettingsScreen() {
             </View>
             <Text style={styles.note}>Тема оформления</Text>
             <View style={styles.row}>
-              {([['light', 'Светлая'], ['contrast', 'Повышенный контраст']] as const).map(([theme, label]) => (
+              {([['light', 'Тёмная'], ['contrast', 'Повышенный контраст']] as const).map(([theme, label]) => (
                 <WellnessButton key={theme} quiet={theme !== (account.preferences.theme ?? 'light')} title={label}
                   onPress={() => setAccount({ ...account, preferences: { ...account.preferences, theme } })} />
               ))}

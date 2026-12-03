@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Activity, Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { Activity, Check, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from 'lucide-react'
+import braceletArt from '../../mobile/assets/images/bracelet-render.png'
 import './App.css'
 import BraceletsPage from './pages/BraceletsPage'
 import GoogleButton, { GOOGLE_CLIENT_ID } from './pages/GoogleButton'
@@ -255,10 +256,11 @@ function App() {
           </p>
 
           <div className="feature-list">
-            <span>01 — Пульс и SpO₂</span>
-            <span>02 — Безопасная зона</span>
-            <span>03 — История и уведомления</span>
+            <span><Check size={16} aria-hidden="true" />Пульс и SpO₂</span>
+            <span><Check size={16} aria-hidden="true" />Безопасная зона</span>
+            <span><Check size={16} aria-hidden="true" />История и уведомления</span>
           </div>
+          <img className="brand-device" src={braceletArt} alt="" />
         </div>
 
         <p className="brand-footer">
@@ -307,6 +309,8 @@ function App() {
             )}
 
             <label htmlFor="email">Email</label>
+            <div className="auth-input-icon auth-email">
+            <Mail size={17} aria-hidden="true" />
             <input
               id="email"
               type="email"
@@ -317,9 +321,11 @@ function App() {
               disabled={loading || confirmationRequested}
               required
             />
+            </div>
 
             <label htmlFor="password">Пароль</label>
-            <div className="password-field">
+            <div className="password-field auth-input-icon">
+              <LockKeyhole size={17} aria-hidden="true" />
               <input
                 id="password"
                 type={showPassword ? 'text' : 'password'}

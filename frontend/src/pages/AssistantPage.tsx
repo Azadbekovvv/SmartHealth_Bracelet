@@ -143,7 +143,8 @@ export default function AssistantPage({ api }: { api: Api }) {
       {error && <p className="error-message" role="alert">{error} <button type="button" className="secondary-button"
         onClick={() => { setError(''); setLoading(true); setRetry(retry + 1) }}>Обновить историю</button></p>}
       {loading && <p role="status">Загружаем историю…</p>}
-      <div className="assistant-history" role="log">{history.map((item) => <p key={item.id}><strong>{item.role === 'user' ? 'Ты' : 'SmartHealth'}</strong><br />{item.text}</p>)}</div>
+      <div className="assistant-history" role="log">{history.map((item) => <p key={item.id} data-role={item.role}><strong>{item.role === 'user' ? 'Ты' : 'SmartHealth'}</strong><br />{item.text}</p>)}</div>
+      {sending && <p className="sh-ai-wait" role="status"><Sparkles size={17} aria-hidden="true" />Готовим ответ…</p>}
       <form onSubmit={(event) => { event.preventDefault(); void send() }}>
         <label>{text.ask}<textarea required value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={600} /></label>
         <div className="wellness-tabs">

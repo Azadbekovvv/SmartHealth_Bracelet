@@ -1,15 +1,28 @@
+import { ScreenBackdrop } from '../../components/screen-backdrop';
+import { palette, primaryGradient } from '../../smarthealth-theme';
 import { useFocusEffect } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import type { SymbolViewProps } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { categories, priorities, changeDay, dailyTotals, displayDay, durationText, makeTimer, secondsLeft } from '../../../../shared/planner';
 import type { Category, Content, Day, Entry, Overview, Priority } from '../../../../shared/planner';
 import { mainScreenStyles } from '../../components/main-screen-styles';
+import { MotionPressable, ProgressRing, Reveal } from '../../components/smarthealth-motion';
 import { WellnessButton, WellnessInput, wellnessStyles as styles } from '../../components/wellness-ui';
 import { messageOf, wellnessApi } from '../../wellness-api';
 
 const sections = ['Задачи', 'Привычки', 'Focus Timer', 'Дневник', 'Итоги дня', 'Обзоры'] as const;
 type Section = typeof sections[number];
+const sectionIcons: Record<Section, SymbolViewProps['name']> = {
+  'Задачи': { ios: 'checkmark.square', android: 'task_alt', web: 'task_alt' },
+  'Привычки': { ios: 'leaf', android: 'eco', web: 'eco' },
+  'Focus Timer': { ios: 'timer', android: 'timer', web: 'timer' },
+  'Дневник': { ios: 'book', android: 'menu_book', web: 'menu_book' },
+  'Итоги дня': { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' },
+  'Обзоры': { ios: 'chart.pie', android: 'pie_chart', web: 'pie_chart' },
+};
 
 export default function MyDayScreen() {
   const [day, setDay] = useState<Day>();
@@ -91,11 +104,15 @@ export default function MyDayScreen() {
     });
   }
   return <SafeAreaView style={mainScreenStyles.safeArea} edges={['top', 'left', 'right']}>
+    <ScreenBackdrop bottom />
     <KeyboardAvoidingView style={mainScreenStyles.column} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.shell} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={styles.heading}>Мой день</Text>
-        <View style={[styles.card, { backgroundColor: '#BDECE2' }]}>
-          <Text style={styles.title}>{shownDate ? displayDay(shownDate) : 'Загружаем дату…'}</Text>
+        <Reveal style={[styles.card, dayStyles.overview]}>
+          <View style={styles.row}>
+            <SymbolView name={{ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }} tintColor={palette.accent} size={20} />
+            <Text style={styles.title}>{shownDate ? displayDay(shownDate) : 'Загружаем дату…'}</Text>
+          </View>
           <View style={styles.row}>
             <WellnessButton quiet title="← Предыдущий день" disabled={!view || busy} onPress={() => view && changeDate(changeDay(view.day, -1))} />
             <WellnessButton quiet title="Следующий день →" disabled={!view || busy} onPress={() => view && changeDate(changeDay(view.day, 1))} />
@@ -103,27 +120,42 @@ export default function MyDayScreen() {
           </View>
           <Text style={styles.text}>Задачи выполнены · {completed} из {tasks.length}</Text>
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: Math.max(1, tasks.length), now: completed }}
-            style={{ backgroundColor: '#FFFFFF', borderRadius: 6, height: 8 }}>
-            <View style={{ backgroundColor: '#115E59', borderRadius: 6, height: 8, width: (tasks.length ? completed * 100 / tasks.length : 0) + '%' }} />
+            style={{ backgroundColor: palette.track, borderRadius: 6, height: 8 }}>
+            <View style={{ backgroundColor: palette.accent, backgroundImage: primaryGradient, borderRadius: 6, height: 8, width: (tasks.length ? completed * 100 / tasks.length : 0) + '%' }} />
           </View>
-        </View>
-        <View style={styles.row}>{sections.map((name) => <WellnessButton key={name} quiet={section !== name} disabled={busy}
-          title={name} onPress={() => { resetEditor(); setSection(name); }} />)}</View>
+        </Reveal>
+        <View style={dayStyles.sections}>{sections.map((name) => <MotionPressable key={name} accessibilityRole="button"
+          accessibilityState={{ selected: section === name, disabled: busy }} disabled={busy}
+          style={[dayStyles.section, section === name && dayStyles.sectionActive]}
+          onPress={() => { resetEditor(); setSection(name); }}>
+          <SymbolView name={sectionIcons[name]} tintColor={section === name ? palette.text : palette.accent} size={20} />
+          <Text style={dayStyles.sectionLabel}>{name}</Text>
+        </MotionPressable>)}</View>
         {!view && !error && <Text style={styles.note}>Загружаем день…</Text>}
         {!!error && <View style={styles.card}><Text accessibilityRole="alert" style={styles.error}>{error}</Text>
           <WellnessButton quiet title="Обновить данные" disabled={busy} onPress={() => void run(load, false)} /></View>}
-        {view && <View style={styles.card}>
+        {view && <Reveal key={section} style={styles.card}>
           <Text style={styles.title}>{section}</Text>
           {section === 'Задачи' && <>
             {tasks.length === 0 && <Text style={styles.note}>На этот день задач пока нет.</Text>}
             {tasks.map((entry) => {
               const task = entry.data;
               if (task.kind !== 'task') return null;
-              return <View key={entry.id} style={styles.card}>
-                <Text style={styles.text}>{task.title} · {priorities[task.priority]} приоритет</Text>
+              return <View key={entry.id} style={[dayStyles.task, task.completed && dayStyles.taskDone]}>
+                <MotionPressable accessibilityRole="checkbox" accessibilityState={{ checked: task.completed, disabled: busy }}
+                  disabled={busy} accessibilityLabel={task.title} style={dayStyles.taskLabel}
+                  onPress={() => void run(() => save({ ...task, completed: !task.completed }, entry))}>
+                  <View style={[dayStyles.check, task.completed && dayStyles.checked]}>
+                    {task.completed && <Reveal>
+                      <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={16} tintColor={palette.text} />
+                    </Reveal>}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.text, task.completed && dayStyles.doneLabel]}>{task.title}</Text>
+                    <Text style={styles.note}>{priorities[task.priority]} приоритет</Text>
+                  </View>
+                </MotionPressable>
                 <View style={styles.row}>
-                  <WellnessButton quiet disabled={busy} title={task.completed ? 'Вернуть в задачи' : 'Отметить выполненной'}
-                    onPress={() => void run(() => save({ ...task, completed: !task.completed }, entry))} />
                   <WellnessButton quiet disabled={busy} title="Редактировать" onPress={() => edit(entry)} />
                   <WellnessButton quiet disabled={busy} title={confirm === entry.id ? 'Подтвердить удаление' : 'Удалить'} onPress={() => {
                     if (confirm !== entry.id) { setConfirm(entry.id); return; }
@@ -157,7 +189,11 @@ export default function MyDayScreen() {
             })} />
           </>}
           {section === 'Focus Timer' && <>
-            <Text style={styles.heading}>{timer.phase === 'work' ? 'Фокус' : 'Перерыв'} · {durationText(left)}</Text>
+            <ProgressRing progress={left / timer.duration} color="#55DCC2">
+              <SymbolView name={sectionIcons['Focus Timer']} tintColor={palette.accent} size={24} />
+              <Text style={dayStyles.timer}>{durationText(left)}</Text>
+              <Text style={styles.note}>{timer.phase === 'work' ? 'Фокус' : 'Перерыв'}</Text>
+            </ProgressRing>
             <Text style={styles.note}>Фокус и перерыв в минутах</Text>
             <View style={styles.row}>
               <WellnessInput accessibilityLabel="Минуты фокуса" value={work} onChangeText={setWork} keyboardType="number-pad" maxLength={3} />
@@ -215,8 +251,24 @@ export default function MyDayScreen() {
               {!!review && <Text style={styles.text}>{review}</Text>}
             </>}
           </>}
-        </View>}
+        </Reveal>}
       </ScrollView>
     </KeyboardAvoidingView>
   </SafeAreaView>;
 }
+
+const dayStyles = StyleSheet.create({
+  overview: { backgroundColor: palette.emeraldDark, backgroundImage: 'linear-gradient(145deg, #193831, #15292B)' },
+  sections: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  section: { flexBasis: '30%', flexGrow: 1, minHeight: 64, alignItems: 'center', justifyContent: 'center', gap: 5,
+    paddingHorizontal: 6, paddingVertical: 8, borderRadius: 13, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
+  sectionActive: { borderColor: palette.accent, backgroundColor: palette.emerald, backgroundImage: primaryGradient },
+  sectionLabel: { color: palette.text, fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  task: { backgroundColor: palette.surfaceRaised, borderRadius: 13, paddingHorizontal: 10, paddingBottom: 8, gap: 4 },
+  taskDone: { backgroundColor: palette.emeraldDark },
+  taskLabel: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 6 },
+  check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1, borderColor: palette.muted, alignItems: 'center', justifyContent: 'center' },
+  checked: { borderColor: palette.accent, backgroundColor: palette.emerald, backgroundImage: primaryGradient },
+  doneLabel: { color: palette.muted, textDecorationLine: 'line-through' },
+  timer: { color: palette.text, fontSize: 34, fontWeight: '800', fontVariant: ['tabular-nums'] },
+});

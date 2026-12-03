@@ -1,10 +1,13 @@
+import { palette } from '../smarthealth-theme';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform, Text, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 import { Pedometer } from 'expo-sensors';
 import * as SecureStore from 'expo-secure-store';
 
 import { messageOf, wellnessApi } from '../wellness-api';
 import { WellnessButton, WellnessInput, wellnessStyles as styles } from './wellness-ui';
+import { ProgressRing, Reveal } from './smarthealth-motion';
 
 type StepDay = { day: string; steps: number; goal: number; goal_reached: boolean; source: 'ios_pedometer' | 'android_foreground' };
 type Activity = {
@@ -171,41 +174,42 @@ export default function ActivitySteps({ userId }: { userId: number }) {
   const maxSteps = Math.max(1, ...points.map(({ row }) => row?.steps ?? 0));
 
   return (
-    <View style={styles.card}>
+    <Reveal style={styles.card}>
       <Text accessibilityRole="header" style={styles.heading}>Активность</Text>
-      <View accessibilityRole="progressbar" accessibilityValue={{ now: Math.round(progress * 100), min: 0, max: 100 }}
-        style={{ alignSelf: 'center', width: 172, minHeight: 172, borderRadius: 86, borderWidth: 12,
-          borderColor: '#BDECE2', borderTopColor: progress > 0 ? '#087F70' : '#BDECE2',
-          borderEndColor: progress >= 0.5 ? '#087F70' : '#BDECE2',
-          borderBottomColor: progress >= 0.75 ? '#087F70' : '#BDECE2',
-          borderStartColor: progress >= 1 ? '#087F70' : '#BDECE2', alignItems: 'center', justifyContent: 'center', padding: 10 }}>
-        <Text style={{ fontSize: 30, fontWeight: '800', textAlign: 'center', color: '#163442' }}>{shownSteps?.toLocaleString() ?? '—'}</Text>
+      <ProgressRing progress={progress}>
+        <SymbolView name={{ ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }} size={23} tintColor={palette.text} />
+        <Text style={{ fontSize: 30, fontWeight: '800', textAlign: 'center', color: palette.text }}>{shownSteps?.toLocaleString() ?? '—'}</Text>
         <Text style={styles.note}>{shownSteps !== undefined ? 'шагов сегодня' : 'Нет данных'}</Text>
-      </View>
+      </ProgressRing>
       <Text style={styles.note}>Цель {activity?.daily_goal ?? 10000} шагов
         {shownSteps !== undefined ? ' · ' + Math.floor(shownSteps / (activity?.daily_goal ?? 10000) * 100) + '%' : ''}
       </Text>
       {activity && (
         <>
-          <Text style={styles.text}>{activity.current_streak > 0 ? '🔥 ' : ''}Серия {activity.current_streak} дн. · Рекорд {activity.longest_streak} дн.</Text>
-          <Text style={styles.text}>Достижения · {calendar.filter(({ row }) => row?.goal_reached).length} целей за последние 30 дней</Text>
+          <View style={[styles.row, { alignItems: 'stretch' }]}>
+            <ActivityStat label="Серия" value={activity.current_streak + ' дн.'} icon={{ ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' }} color="#FFAB58" />
+            <ActivityStat label="Рекорд" value={activity.longest_streak + ' дн.'} icon={{ ios: 'trophy.fill', android: 'emoji_events', web: 'emoji_events' }} color="#FFD16D" />
+            <ActivityStat label="Достижения за 30 дней" value={String(calendar.filter(({ row }) => row?.goal_reached).length)} icon={{ ios: 'star.fill', android: 'star', web: 'star' }} color={palette.purple} />
+          </View>
           <View style={styles.row}>
             {([[1, 'День'], [7, 'Неделя'], [30, 'Месяц']] as const).map(([days, label]) =>
               <WellnessButton key={days} quiet={period !== days} title={label} onPress={() => setPeriod(days)} />)}
           </View>
           <Text style={styles.title}>График активности</Text>
-          {points.some(({ row }) => row) ? <View style={{ flexDirection: 'row', minHeight: 87, gap: 3, alignItems: 'flex-end' }}>
+          {points.some(({ row }) => row) ? <Reveal key={period} style={{ flexDirection: 'row', minHeight: 87, gap: 3, alignItems: 'flex-end' }}>
             {points.map(({ key, row }) => <View key={key} accessibilityLabel={key + ' · ' + (row?.steps ?? 'нет данных')}
-              style={{ flex: 1, borderRadius: 4, backgroundColor: row ? '#2A9D8F' : '#BDECE2', height: 4 + (row?.steps ?? 0) / maxSteps * 80 }} />)}
-          </View> : <Text style={styles.note}>Шагов за этот период пока нет.</Text>}
+              style={{ flex: 1, borderRadius: 4, backgroundColor: row ? palette.emerald : palette.track,
+                backgroundImage: row ? 'linear-gradient(180deg, #34DAAC, #087F70)' : undefined,
+                height: 4 + (row?.steps ?? 0) / maxSteps * 80 }} />)}
+          </Reveal> : <Text style={styles.note}>Шагов за этот период пока нет.</Text>}
           <Text style={styles.title}>История шагов</Text>
           {points.filter(({ row }) => row).reverse().map(({ key, row }) => <Text key={key} style={styles.text}>{key} · {row?.steps.toLocaleString()} шагов</Text>)}
             <Text style={styles.note}>Календарь за последние 30 дней</Text>
             <View style={styles.row}>
               {calendar.map(({ key, row }) => (
                 <Text accessibilityLabel={key + (row ? ' шагов ' + row.steps : ' нет данных')} key={key}
-                  style={{ padding: 7, borderRadius: 6, color: row?.goal_reached ? '#fff' : '#163442',
-                    backgroundColor: row?.goal_reached ? '#087F70' : '#F4F8F7' }}>{key.slice(-2)}</Text>
+                  style={{ padding: 7, borderRadius: 6, color: row?.goal_reached ? '#fff' : palette.text,
+                    backgroundColor: row?.goal_reached ? '#087F70' : palette.background }}>{key.slice(-2)}</Text>
               ))}
             </View>
           <Text style={styles.note}>Часовой пояс аккаунта {activity.time_zone}</Text>
@@ -224,6 +228,16 @@ export default function ActivitySteps({ userId }: { userId: number }) {
       </>}
       {loading && <Text style={styles.note}>Загрузка…</Text>}
       {(error || sensorError) && <Text accessibilityRole="alert" style={styles.error}>{error || sensorError}</Text>}
-    </View>
+    </Reveal>
   );
+}
+
+function ActivityStat({ label, value, icon, color }: {
+  label: string; value: string; icon: React.ComponentProps<typeof SymbolView>['name']; color: string;
+}) {
+  return <View style={{ flex: 1, minWidth: 80, alignItems: 'center', gap: 4, padding: 8, borderRadius: 12, backgroundColor: palette.emeraldDark }}>
+    <SymbolView name={icon} size={19} tintColor={color} />
+    <Text style={[styles.note, { textAlign: 'center', fontSize: 12 }]}>{label}</Text>
+    <Text style={styles.title}>{value}</Text>
+  </View>;
 }

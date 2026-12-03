@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { BookOpen, ChartBar, ChartPie, Check, Leaf, ListChecks, Timer } from 'lucide-react'
 import { categories, priorities, changeDay, dailyTotals, displayDay, durationText, makeTimer, secondsLeft } from '../../../shared/planner'
 import type { Category, Content, Day, Entry, Overview, Priority } from '../../../shared/planner'
 import type { Api } from './WellnessPanel'
+import ProgressRing from './ProgressRing'
 
 const panels = ['Задачи', 'Привычки', 'Focus Timer', 'Дневник', 'Итоги дня', 'Обзоры'] as const
+const icons = [ListChecks, Leaf, Timer, BookOpen, ChartBar, ChartPie] as const
 type Panel = typeof panels[number]
 
 export default function PlannerPanel({ api }: { api: Api }) {
@@ -92,13 +95,16 @@ export default function PlannerPanel({ api }: { api: Api }) {
         <progress value={completed} max={Math.max(1, tasks.length)} />
       </label>
     </section>
-    <nav className="wellness-tabs" aria-label="Разделы планировщика">
-      {panels.map((label) => <button type="button" key={label} className="secondary-button" disabled={busy} aria-pressed={panel === label}
-        onClick={() => { reset(); setPanel(label) }}>{label}</button>)}
+    <nav className="wellness-tabs sh-plan-nav" aria-label="Разделы планировщика">
+      {panels.map((label, index) => {
+        const Icon = icons[index]
+        return <button type="button" key={label} className="secondary-button" disabled={busy} aria-pressed={panel === label}
+          onClick={() => { reset(); setPanel(label) }}><Icon size={19} aria-hidden="true" />{label}</button>
+      })}
     </nav>
     {error && <p className="error-message" role="alert">{error} <button className="secondary-button" type="button" onClick={() => void action(async () => {})}>Обновить данные</button></p>}
     {!day && !error && <p role="status">Загружаем день…</p>}
-    {day && <section className="wellness-card">
+    {day && <section className="wellness-card" key={panel}>
       <h2>{panel}</h2>
       {panel === 'Задачи' && <>
         {!tasks.length && <p>На этот день задач пока нет.</p>}
@@ -106,8 +112,9 @@ export default function PlannerPanel({ api }: { api: Api }) {
           const data = task.data
           if (data.kind !== 'task') return null
           return <article key={task.id} className="sh-item">
-            <label className="sh-check"><input type="checkbox" checked={data.completed} disabled={busy}
-              onChange={(event) => void action(() => save({ ...data, completed: event.target.checked }, task))} /> {data.title}</label>
+            <label className="sh-check sh-task"><input type="checkbox" checked={data.completed} disabled={busy}
+              onChange={(event) => void action(() => save({ ...data, completed: event.target.checked }, task))} />
+              <Check className="sh-task-tick" size={16} aria-hidden="true" /><span className="sh-task-title">{data.title}</span></label>
             <p>{priorities[data.priority]} приоритет · {categories[data.category]}</p>
             <div className="wellness-tabs">
               <button type="button" className="secondary-button" disabled={busy} onClick={() => edit(task)}>Редактировать</button>
@@ -145,7 +152,11 @@ export default function PlannerPanel({ api }: { api: Api }) {
         </form>
       </>}
       {panel === 'Focus Timer' && <>
-        <p className="sh-timer">{timer.phase === 'work' ? 'Фокус' : 'Перерыв'} · {durationText(left)}</p>
+        <ProgressRing progress={100 * left / timer.duration} label={timer.phase === 'work' ? 'Фокус' : 'Перерыв'}>
+          <Timer size={22} aria-hidden="true" />
+          <strong>{durationText(left)}</strong>
+          <span>{timer.phase === 'work' ? 'Фокус' : 'Перерыв'}</span>
+        </ProgressRing>
         <div className="sh-fields">
           <label>Минуты фокуса<input type="number" min={1} max={120} value={work} onChange={(event) => setWork(Number(event.target.value))} /></label>
           <label>Минуты перерыва<input type="number" min={1} max={120} value={rest} onChange={(event) => setRest(Number(event.target.value))} /></label>

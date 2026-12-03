@@ -1,6 +1,11 @@
+import { ScreenBackdrop } from '../../components/screen-backdrop';
+import { palette } from '../../smarthealth-theme';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import type { SymbolViewProps } from 'expo-symbols';
+import { MotionPressable, Reveal } from '../../components/smarthealth-motion';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { mainScreenStyles } from '../../components/main-screen-styles';
@@ -44,38 +49,62 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={mainScreenStyles.safeArea} edges={['top', 'left', 'right']}>
+      <ScreenBackdrop bottom />
       <ScrollView style={mainScreenStyles.column} contentContainerStyle={styles.shell}>
-        <View style={styles.card}>
+        <Reveal style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>Профиль</Text>
           {profile ? (
             <>
-              <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#BDECE2', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: palette.emeraldDark, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={styles.title}>{profile.name.trim().slice(0, 1).toUpperCase()}</Text>
               </View>
               <Text style={styles.title}>{profile.name}</Text>
               <Text style={styles.text}>{profile.email}</Text>
               <Text style={styles.note}>Браслетов: {profile.braceletCount}</Text>
             </>
-          ) : !error && <ActivityIndicator color="#087F70" />}
+          ) : !error && <ActivityIndicator color={palette.accent} />}
           {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
           {activity && <Text style={styles.note}>Серия {activity.current_streak} дн. · Рекорд {activity.longest_streak} дн. · Целей за месяц {activity.month.days_goal_reached}</Text>}
-          <WellnessButton quiet title="Мой браслет" onPress={() => router.push('/bracelet')} />
-          <WellnessButton quiet title="История здоровья" onPress={() => router.push({ pathname: '/health', params: { id: String(profile?.braceletId ?? '') } })} />
-          <WellnessButton quiet title="Активность и достижения" onPress={() => router.push('/activity')} />
-          <WellnessButton quiet title="Уведомления" onPress={() => router.push('/notifications')} />
-          <WellnessButton quiet title="Безопасные зоны" onPress={() => router.push('/safe-zones')} />
-          <WellnessButton quiet title="Умные правила" disabled={!profile?.braceletId} onPress={() => router.push({ pathname: '/alert-rules', params: { braceletId: String(profile?.braceletId) } })} />
-          <WellnessButton quiet title="Экстренные контакты" onPress={() => router.push('/sos')} />
-          <WellnessButton title="Профиль, безопасность и язык" onPress={() => router.push('/settings')} />
+        </Reveal>
+        <Reveal delay={55} style={profileStyles.links}>
+          <ProfileLink icon={{ ios: 'applewatch', android: 'watch', web: 'watch' }} title="Мой браслет" onPress={() => router.push('/bracelet')} />
+          <ProfileLink icon={{ ios: 'heart.text.square', android: 'monitor_heart', web: 'monitor_heart' }} title="История здоровья" onPress={() => router.push({ pathname: '/health', params: { id: String(profile?.braceletId ?? '') } })} />
+          <ProfileLink icon={{ ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }} title="Активность и достижения" onPress={() => router.push('/activity')} />
+          <ProfileLink icon={{ ios: 'bell', android: 'notifications', web: 'notifications' }} title="Уведомления" onPress={() => router.push('/notifications')} />
+          <ProfileLink icon={{ ios: 'location', android: 'location_on', web: 'location_on' }} title="Безопасные зоны" onPress={() => router.push('/safe-zones')} />
+          <ProfileLink icon={{ ios: 'slider.horizontal.3', android: 'tune', web: 'tune' }} title="Умные правила" disabled={!profile?.braceletId} onPress={() => router.push({ pathname: '/alert-rules', params: { braceletId: String(profile?.braceletId) } })} />
+          <ProfileLink icon={{ ios: 'phone', android: 'call', web: 'call' }} title="Экстренные контакты" onPress={() => router.push('/sos')} />
+          <ProfileLink icon={{ ios: 'gearshape', android: 'settings', web: 'settings' }} title="Профиль, безопасность и язык" onPress={() => router.push('/settings')} />
+        </Reveal>
+        <Reveal delay={90} style={styles.card}>
           <View style={styles.row}>
             <WellnessButton quiet title="Помощь" onPress={() => setInformation(information === 'help' ? undefined : 'help')} />
             <WellnessButton quiet title="О приложении" onPress={() => setInformation(information === 'about' ? undefined : 'about')} />
           </View>
-          {information === 'help' && <Text style={styles.note}>Подключай зарегистрированный браслет в разделе «Мой браслет». История шагов и здоровья доступна в аккаунте.</Text>}
-          {information === 'about' && <Text style={styles.note}>SmartHealth 2.0 · здоровье, активность и личный планировщик.</Text>}
+          {information === 'help' && <Reveal><Text style={styles.note}>Подключай зарегистрированный браслет в разделе «Мой браслет». История шагов и здоровья доступна в аккаунте.</Text></Reveal>}
+          {information === 'about' && <Reveal><Text style={styles.note}>SmartHealth 2.0 · здоровье, активность и личный планировщик.</Text></Reveal>}
           <WellnessButton quiet title="Выйти" disabled={signingOut} onPress={() => void logout()} />
-        </View>
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );
 }
+
+
+function ProfileLink({ icon, title, onPress, disabled = false }: {
+  icon: SymbolViewProps['name']; title: string; onPress: () => void; disabled?: boolean;
+}) {
+  return <MotionPressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+    style={[profileStyles.link, disabled && { opacity: 0.48 }]}>
+    <SymbolView name={icon} size={19} tintColor={palette.accent} />
+    <Text style={profileStyles.label}>{title}</Text>
+    <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={17} tintColor={palette.muted} />
+  </MotionPressable>;
+}
+
+const profileStyles = StyleSheet.create({
+  links: { gap: 5 },
+  link: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
+  label: { flex: 1, color: palette.text, fontWeight: '700', fontSize: 14 },
+});

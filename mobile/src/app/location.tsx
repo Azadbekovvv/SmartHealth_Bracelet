@@ -1,3 +1,5 @@
+import { ScreenBackdrop } from '../components/screen-backdrop';
+import { palette, cardGradient, primaryGradient } from '../smarthealth-theme';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -522,6 +524,7 @@ export default function LocationScreen() {
 
     return (
         <SafeAreaView style={styles.safeArea}>
+            <ScreenBackdrop bottom />
             <View style={styles.container}>
                 <View style={styles.header}>
                     <Pressable
@@ -593,8 +596,8 @@ export default function LocationScreen() {
                                         keyboardType="number-pad"
                                         editable={!savingZone}
                                         style={{
-                                            color: '#163442',
-                                            borderColor: '#E1ECE7',
+                                            color: palette.text,
+                                            borderColor: palette.border,
                                             borderWidth: 1,
                                             borderRadius: 12,
                                             padding: 12,
@@ -630,7 +633,7 @@ export default function LocationScreen() {
 
                             {loading ? (
                                 <View style={styles.card}>
-                                    <ActivityIndicator color="#087F70" />
+                                    <ActivityIndicator color={palette.accent} />
                                     <Text style={styles.description}>
                                         Загружаем последнюю точку…
                                     </Text>
@@ -718,7 +721,7 @@ export default function LocationScreen() {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#F4F8F7',
+        backgroundColor: palette.background,
     },
     container: {
         flex: 1,
@@ -739,71 +742,73 @@ const styles = StyleSheet.create({
         gap: 18,
     },
     title: {
-        color: '#163442',
+        color: palette.text,
         fontSize: 28,
         fontWeight: '800',
     },
     subtitle: {
-        color: '#163442',
+        color: palette.text,
         fontSize: 19,
         fontWeight: '700',
     },
     label: {
-        color: '#34534F',
+        color: palette.text,
         fontSize: 14,
         fontWeight: '600',
     },
     value: {
-        color: '#087F70',
+        color: palette.accent,
         fontSize: 24,
         fontWeight: '700',
     },
     description: {
-        color: '#6C7F87',
+        color: palette.muted,
         fontSize: 15,
         lineHeight: 23,
     },
     card: {
-        backgroundColor: '#FFFFFF',
+        backgroundImage: cardGradient,
+        backgroundColor: palette.surface,
         borderRadius: 24,
         borderWidth: 1,
-        borderColor: '#E1ECE7',
+        borderColor: palette.border,
         padding: 22,
         gap: 12,
     },
     notice: {
-        backgroundColor: '#EAF1F4',
+        backgroundColor: palette.surfaceRaised,
         borderRadius: 20,
         padding: 18,
         gap: 10,
     },
     note: {
-        color: '#6B818A',
+        color: palette.muted,
         fontSize: 13,
         lineHeight: 21,
     },
     link: {
-        color: '#087F70',
+        color: palette.accent,
         fontSize: 15,
         fontWeight: '600',
         paddingVertical: 10,
     },
     button: {
-        backgroundColor: '#087F70',
+        backgroundImage: primaryGradient,
+        backgroundColor: palette.emerald,
         borderRadius: 15,
         padding: 16,
         alignItems: 'center',
         marginTop: 10,
     },
     buttonText: {
-        color: '#FFFFFF',
+        color: palette.text,
         fontSize: 15,
         fontWeight: '700',
         textAlign: 'center',
     },
     error: {
-        color: '#A93434',
-        backgroundColor: '#FFF0F0',
+        color: palette.danger,
+        backgroundColor: palette.dangerSurface,
         borderRadius: 14,
         padding: 16,
         lineHeight: 22,
