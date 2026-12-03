@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { ArrowRight, Droplet, HeartPulse } from 'lucide-react'
-import braceletArt from '../../../mobile/assets/images/bracelet-render.png'
+import braceletArt from '../assets/bracelet-render.png'
 import type { Api } from './WellnessPanel'
 
 export type Device = { id: number; name: string; serial_number: string; last_seen_at: string | null; detached_at?: string | null }
