@@ -1,3 +1,5 @@
+import { ScreenBackdrop } from '../components/screen-backdrop';
+import { palette, cardGradient, primaryGradient } from '../smarthealth-theme';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -292,6 +294,7 @@ export default function NotificationsScreen() {
 
     return (
         <SafeAreaView style={styles.safeArea}>
+            <ScreenBackdrop bottom />
             <View style={styles.container}>
                 <View style={styles.header}>
                     <Pressable
@@ -331,7 +334,7 @@ export default function NotificationsScreen() {
 
                     {loading ? (
                         <View style={styles.card}>
-                            <ActivityIndicator color="#087F70" />
+                            <ActivityIndicator color={palette.accent} />
                             <Text style={styles.description}>
                                 Загружаем уведомления…
                             </Text>
@@ -438,7 +441,7 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#F4F8F7',
+        backgroundColor: palette.background,
     },
     container: {
         flex: 1,
@@ -454,7 +457,7 @@ const styles = StyleSheet.create({
         gap: 12,
     },
     link: {
-        color: '#087F70',
+        color: palette.accent,
         fontSize: 15,
         fontWeight: '600',
         paddingVertical: 10,
@@ -465,56 +468,58 @@ const styles = StyleSheet.create({
         gap: 16,
     },
     title: {
-        color: '#163442',
+        color: palette.text,
         fontSize: 30,
         fontWeight: '800',
     },
     description: {
-        color: '#6C7F87',
+        color: palette.muted,
         fontSize: 15,
         lineHeight: 23,
     },
     card: {
-        backgroundColor: '#FFFFFF',
+        backgroundImage: cardGradient,
+        backgroundColor: palette.surface,
         borderRadius: 22,
         padding: 20,
         borderWidth: 1,
-        borderColor: '#E1ECE7',
+        borderColor: palette.border,
         gap: 10,
     },
     unreadCard: {
-        borderColor: '#087F70',
-        backgroundColor: '#F0FAF5',
+        borderColor: palette.accent,
+        backgroundColor: palette.emeraldDark,
     },
     cardTitle: {
-        color: '#163442',
+        color: palette.text,
         fontSize: 19,
         fontWeight: '700',
     },
     status: {
-        color: '#087F70',
+        color: palette.accent,
         fontSize: 12,
         fontWeight: '700',
     },
     message: {
-        color: '#163442',
+        color: palette.text,
         fontSize: 16,
         lineHeight: 24,
     },
     note: {
-        color: '#73867F',
+        color: palette.muted,
         fontSize: 13,
         lineHeight: 20,
     },
     error: {
-        color: '#A93434',
-        backgroundColor: '#FFF0F0',
+        color: palette.danger,
+        backgroundColor: palette.dangerSurface,
         padding: 16,
         borderRadius: 14,
         lineHeight: 22,
     },
     button: {
-        backgroundColor: '#087F70',
+        backgroundImage: primaryGradient,
+        backgroundColor: palette.emerald,
         padding: 15,
         borderRadius: 14,
         alignItems: 'center',
@@ -522,7 +527,7 @@ const styles = StyleSheet.create({
         minHeight: 48,
     },
     buttonText: {
-        color: '#FFFFFF',
+        color: palette.text,
         fontSize: 14,
         fontWeight: '700',
         textAlign: 'center',

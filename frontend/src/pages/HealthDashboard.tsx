@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Droplet, HeartPulse, Watch } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { ArrowRight, Droplet, HeartPulse } from 'lucide-react'
+import braceletArt from '../../../mobile/assets/images/bracelet-render.png'
 import type { Api } from './WellnessPanel'
 
 export type Device = { id: number; name: string; serial_number: string; last_seen_at: string | null; detached_at?: string | null }
@@ -21,18 +23,24 @@ function Chart({ summary, metric, period }: { summary: Summary; metric: Metric; 
   const min = summary.minimum ?? 0
   const max = summary.maximum ?? min
   if (!summary.points.length) return <p>Измерений за этот период пока нет.</p>
+  const levels = summary.points.map(({ value }) => 112 - 12 - (max === min ? 0.65 : (value - min) / (max - min)) * 92)
   return <>
     <p>Средние значения · {unit} · {summary.time_zone}</p>
-    <div className="sh-chart">
+    <div className="sh-chart" data-metric={metric}>
       <div className="sh-chart-scale"><span>{max}</span><span>{min}</span></div>
       <div className="sh-chart-points" aria-label="Выбрать точку графика">
-        {summary.points.map((item) => {
+        <div className="sh-chart-plot" style={{ '--samples': summary.points.length } as CSSProperties}>
+        <svg className="sh-chart-line" viewBox={`0 0 ${summary.points.length * 48} 112`} preserveAspectRatio="none" aria-hidden="true">
+          <polyline points={levels.map((level, index) => `${index * 48 + 24},${level}`).join(' ')} />
+        </svg>
+        {summary.points.map((item, index) => {
           const label = period === 'day' ? item.time.slice(11, 16) : item.time.slice(5, 10)
           return <button type="button" key={item.time} aria-pressed={item.time === selected} aria-label={`${label} · ${item.value} ${unit}`} onClick={() => setSelected(item.time)}>
-            <span style={{ height: 16 + 94 * (max === min ? 0.65 : (item.value - min) / (max - min)) }} />
+            <span style={{ top: levels[index] - 4 }} />
             <small>{label}</small>
           </button>
         })}
+        </div>
       </div>
     </div>
     {point && <output>{point.time.replace('T', ' ').slice(0, 16)} · {point.value} {unit}</output>}
@@ -67,12 +75,11 @@ export function HealthDashboard({ api, device, openDevice, openHealth }: {
   const current = age >= 0 && age < 60 * 60 * 1000 ? data?.latest : undefined
   return <>
     <button type="button" className="sh-bracelet" onClick={openDevice}>
-      <Watch size={51} aria-hidden="true" />
       <span><strong>{device?.name ?? 'SmartHealth Bracelet'}</strong><small>{device
         ? `Заряд ${data?.latest?.battery_level != null ? data.latest.battery_level + '%' : '—'} · ${device.last_seen_at
           ? 'Связь ' + new Date(device.last_seen_at).toLocaleString('ru-RU') : 'Ожидает синхронизации'}`
         : 'Подключить браслет'}</small></span>
-      <ArrowRight aria-hidden="true" />
+      <img src={braceletArt} className="sh-bracelet-art" alt="" />
     </button>
     <div className="sh-metrics">
       {(['heart_rate', 'spo2'] as const).map((metric) => {

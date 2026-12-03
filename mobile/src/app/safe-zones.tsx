@@ -1,3 +1,4 @@
+import { ScreenBackdrop } from '../components/screen-backdrop';
 import { router } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
@@ -55,6 +56,7 @@ export default function SafeZones() {
   }
 
   return <SafeAreaView style={mainScreenStyles.safeArea}>
+    <ScreenBackdrop bottom />
     <ScrollView style={mainScreenStyles.column} contentContainerStyle={styles.shell} keyboardShouldPersistTaps="handled">
       <WellnessButton quiet title="Назад в профиль" onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')} />
       <Text accessibilityRole="header" style={styles.heading}>Безопасные зоны</Text>

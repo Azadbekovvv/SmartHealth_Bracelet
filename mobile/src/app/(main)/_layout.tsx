@@ -1,3 +1,5 @@
+import { useSmartHealthReducedMotion } from '../../components/smarthealth-motion';
+import { palette } from '../../smarthealth-theme';
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { SymbolViewProps } from 'expo-symbols';
@@ -19,6 +21,7 @@ export const unstable_settings = { anchor: 'index' };
 function hiddenTabButton() { return null; }
 
 export default function MainLayout() {
+  const reduce = useSmartHealthReducedMotion();
   const contrast = useAppearance() === 'contrast';
   const { bottom } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
@@ -36,19 +39,20 @@ export default function MainLayout() {
       detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: '#F4F8F7' },
+        animation: reduce ? 'none' : 'fade',
+        sceneStyle: { backgroundColor: palette.background },
         tabBarPosition: 'bottom',
         tabBarLabelPosition: 'below-icon',
-        tabBarActiveTintColor: contrast ? '#163442' : '#115E59',
-        tabBarActiveBackgroundColor: contrast ? '#BDECE2' : '#F4F8F7',
-        tabBarInactiveTintColor: '#163442',
+        tabBarActiveTintColor: palette.accent,
+        tabBarActiveBackgroundColor: palette.emeraldDark,
+        tabBarInactiveTintColor: contrast ? palette.text : palette.muted,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
-        tabBarItemStyle: { minWidth: 48, minHeight: 48 },
-        tabBarStyle: { height: tabBarHeight, paddingTop: 4, backgroundColor: '#FFFFFF', borderTopColor: contrast ? '#163442' : '#BFD4CF',
+        tabBarItemStyle: { minWidth: 48, minHeight: 48, marginHorizontal: 3, borderRadius: 12 },
+        tabBarStyle: { height: tabBarHeight, paddingTop: 4, backgroundColor: palette.surface, borderTopColor: contrast ? palette.text : palette.border,
           width: '100%', maxWidth: 720, alignSelf: 'center' },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Главная', tabBarIcon: tabIcon({ ios: 'house', android: 'home', web: 'home' }) }} />
-      <Tabs.Screen name="activity" options={{ title: 'Активность', tabBarIcon: tabIcon({ ios: 'waveform.path', android: 'show_chart', web: 'show_chart' }) }} />
+      <Tabs.Screen name="activity" options={{ title: 'Активность', tabBarIcon: tabIcon({ ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }) }} />
       <Tabs.Screen name="my-day" options={{ title: 'Мой день', tabBarIcon: tabIcon({ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }) }} />
       <Tabs.Screen name="assistant" options={{ title: 'AI', tabBarAccessibilityLabel: 'AI Assistant', tabBarIcon: tabIcon({ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }) }} />
       <Tabs.Screen name="profile" options={{ title: 'Профиль', tabBarIcon: tabIcon({ ios: 'person', android: 'person', web: 'person' }) }} />

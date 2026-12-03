@@ -1,3 +1,7 @@
+import { ScreenBackdrop } from '../../components/screen-backdrop';
+import { BraceletArt } from '../../components/bracelet-art';
+import { Reveal } from '../../components/smarthealth-motion';
+import { palette } from '../../smarthealth-theme';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -482,6 +486,7 @@ export default function BraceletScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <ScreenBackdrop bottom />
       <View style={styles.container}>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.brand}>Мой браслет</Text>
@@ -501,7 +506,7 @@ export default function BraceletScreen() {
         >
           {loading ? (
             <View style={styles.card}>
-              <ActivityIndicator color="#087F70" />
+              <ActivityIndicator color={palette.accent} />
               <Text style={styles.description}>
                 Загружаем аккаунт с сервера…
               </Text>
@@ -517,7 +522,7 @@ export default function BraceletScreen() {
           {!loading && profile ? (
             <>
               <View style={styles.card}>
-                <SymbolView name={{ ios: 'applewatch', android: 'watch', web: 'watch' }} size={56} tintColor="#115E59" />
+                <SymbolView name={{ ios: 'applewatch', android: 'watch', web: 'watch' }} size={56} tintColor={palette.accent} />
                 <Text style={styles.sectionTitle}>{selected?.name || 'SmartHealth Bracelet'}</Text>
                 <Text style={styles.note}>{selected?.detached_at ? 'Устройство отвязано. История доступна.' : selected?.last_seen_at
                   ? 'Последняя синхронизация · ' + new Date(selected.last_seen_at).toLocaleString('ru-RU')
@@ -566,7 +571,7 @@ export default function BraceletScreen() {
                     <TextInput
                       accessibilityLabel="Название нового браслета"
                       placeholder="Например: Мой SmartHealth"
-                      placeholderTextColor="#82938E"
+                      placeholderTextColor={palette.muted}
                       value={braceletName}
                       onChangeText={setBraceletName}
                       editable={!creating}
@@ -630,6 +635,10 @@ export default function BraceletScreen() {
                 )}
               </View>
 
+              <Reveal style={styles.deviceHero}>
+                <BraceletArt size={158} />
+                {selected && <Text style={styles.heroName}>{selected.name || `Браслет №${selected.id}`}</Text>}
+              </Reveal>
               <BraceletConnection key={profile.id + ':' + (selected?.id ?? 0) + ':' + !!selected?.detached_at} userId={profile.id}
                 bracelet={selected?.detached_at ? undefined : selected} show />
 
@@ -680,7 +689,7 @@ export default function BraceletScreen() {
 
                   {measurementsLoading ? (
                     <>
-                      <ActivityIndicator color="#087F70" />
+                      <ActivityIndicator color={palette.accent} />
                       <Text style={styles.note}>
                         Загружаем измерения…
                       </Text>
@@ -798,9 +807,11 @@ export default function BraceletScreen() {
 }
 
 const styles = StyleSheet.create({
+  deviceHero: { alignItems: 'center', paddingVertical: 4, marginBottom: 12 },
+  heroName: { color: palette.text, fontSize: 17, fontWeight: '800', textAlign: 'center' },
   safeArea: {
     flex: 1,
-    backgroundColor: '#F4F8F7',
+    backgroundColor: palette.background,
   },
   container: {
     flex: 1,
@@ -817,12 +828,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   brand: {
-    color: '#087F70',
+    color: palette.accent,
     fontSize: 23,
     fontWeight: '800',
   },
   link: {
-    color: '#087F70',
+    color: palette.accent,
     fontSize: 14,
     fontWeight: '600',
     paddingVertical: 10,
@@ -833,47 +844,47 @@ const styles = StyleSheet.create({
     paddingBottom: 36,
   },
   title: {
-    color: '#163442',
+    color: palette.text,
     fontSize: 28,
     fontWeight: '800',
   },
   sectionTitle: {
-    color: '#183943',
+    color: palette.text,
     fontSize: 20,
     fontWeight: '700',
   },
   description: {
-    color: '#6C7F87',
+    color: palette.muted,
     fontSize: 15,
     lineHeight: 23,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: palette.surface,
     borderRadius: 24,
     padding: 22,
     gap: 14,
     borderWidth: 1,
-    borderColor: '#E1ECE7',
+    borderColor: palette.border,
   },
   input: {
     minHeight: 52,
     borderWidth: 1,
-    borderColor: '#D8E5DF',
+    borderColor: palette.border,
     borderRadius: 14,
     paddingHorizontal: 15,
     paddingVertical: 13,
     fontSize: 16,
-    color: '#163442',
-    backgroundColor: '#FAFCFB',
+    color: palette.text,
+    backgroundColor: palette.surfaceRaised,
   },
   keyBox: {
     padding: 16,
     borderRadius: 16,
-    backgroundColor: '#E6F3EC',
+    backgroundColor: palette.emeraldDark,
     gap: 12,
   },
   keyText: {
-    color: '#163442',
+    color: palette.text,
     fontSize: 14,
     lineHeight: 22,
   },
@@ -881,14 +892,14 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E1ECE7',
+    borderColor: palette.border,
   },
   selectedDevice: {
-    backgroundColor: '#E6F3EC',
-    borderColor: '#087F70',
+    backgroundColor: palette.emeraldDark,
+    borderColor: palette.accent,
   },
   deviceName: {
-    color: '#28534A',
+    color: palette.accent,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -900,34 +911,34 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#EEF3F0',
+    borderBottomColor: palette.surfaceRaised,
   },
   value: {
-    color: '#173E42',
+    color: palette.accent,
     fontSize: 19,
     fontWeight: '700',
   },
   note: {
-    color: '#73867F',
+    color: palette.muted,
     fontSize: 13,
     lineHeight: 20,
   },
   error: {
-    color: '#A93434',
-    backgroundColor: '#FFF0F0',
+    color: palette.danger,
+    backgroundColor: palette.dangerSurface,
     padding: 16,
     borderRadius: 14,
     lineHeight: 22,
   },
   button: {
-    backgroundColor: '#087F70',
+    backgroundColor: palette.emerald,
     padding: 16,
     borderRadius: 15,
     alignItems: 'center',
     marginTop: 12,
   },
   buttonText: {
-    color: '#FFFFFF',
+    color: palette.text,
     fontSize: 16,
     fontWeight: '700',
     textAlign: 'center',

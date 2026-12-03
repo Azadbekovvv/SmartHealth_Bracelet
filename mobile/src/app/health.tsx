@@ -1,3 +1,4 @@
+import { ScreenBackdrop } from '../components/screen-backdrop';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -30,6 +31,7 @@ export default function HealthScreen() {
   const unit = healthMetrics[metric].unit;
   function reset() { setError(''); setData(undefined); }
   return <SafeAreaView style={mainScreenStyles.safeArea}>
+    <ScreenBackdrop bottom />
     <ScrollView style={mainScreenStyles.column} contentContainerStyle={styles.shell}>
       <WellnessButton quiet title="Назад" onPress={() => router.canGoBack() ? router.back() : router.replace(homeHref)} />
       <Text accessibilityRole="header" style={styles.heading}>История здоровья</Text>

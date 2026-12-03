@@ -1,3 +1,5 @@
+import { ScreenBackdrop } from '../components/screen-backdrop';
+import { palette } from '../smarthealth-theme';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
@@ -45,7 +47,8 @@ export default function SosScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F4F8F7' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: palette.background }}>
+      <ScreenBackdrop bottom />
       <ScrollView contentContainerStyle={styles.shell} keyboardShouldPersistTaps="handled">
         <WellnessButton quiet title="Назад" onPress={() => router.canGoBack() ? router.back() : router.replace(homeHref)} />
         <Text style={styles.heading}>SOS</Text>

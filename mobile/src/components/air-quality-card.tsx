@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import * as Location from 'expo-location';
+import { SymbolView } from 'expo-symbols';
+import { palette } from '../smarthealth-theme';
 
 import { messageOf, wellnessApi } from '../wellness-api';
 import { WellnessButton, wellnessStyles as styles } from './wellness-ui';
@@ -85,7 +87,10 @@ export default function AirQualityCard() {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Качество воздуха</Text>
+      <View style={styles.row}>
+        <SymbolView name={{ ios: 'shield.checkered', android: 'verified_user', web: 'verified_user' }} size={22} tintColor={palette.accent} />
+        <Text style={styles.title}>Качество воздуха</Text>
+      </View>
 
       {data !== null ? (
         <>

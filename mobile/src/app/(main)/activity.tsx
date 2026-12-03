@@ -1,3 +1,4 @@
+import { ScreenBackdrop } from '../../components/screen-backdrop';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +19,7 @@ export default function ActivityScreen() {
   }, []);
   return (
     <SafeAreaView style={mainScreenStyles.safeArea} edges={['top', 'left', 'right']}>
+      <ScreenBackdrop bottom />
       <ScrollView style={mainScreenStyles.column} contentContainerStyle={wellnessStyles.shell} keyboardShouldPersistTaps="handled">
         {userId ? <ActivitySteps userId={userId} /> : <Text style={error ? wellnessStyles.error : wellnessStyles.note}>{error || 'Загружаем активность…'}</Text>}
       </ScrollView>

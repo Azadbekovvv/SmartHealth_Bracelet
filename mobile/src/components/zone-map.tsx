@@ -1,3 +1,4 @@
+import { palette } from '../smarthealth-theme';
 import { useMemo, useState } from 'react';
 import { Image } from 'expo-image';
 import { Linking, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -56,7 +57,8 @@ export default function ZoneMap({ point, radius, onSelect }: { point?: Coordinat
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         {tiles.map((entry) => <Image key={zoom + ':' + entry.key}
           source={Platform.OS === 'web' ? { uri: entry.uri } : { uri: entry.uri, headers: { 'User-Agent': 'SmartHealth-Bracelet/2.0' } }}
-          cachePolicy="disk" style={{ position: 'absolute', left: entry.x, top: entry.y, width: tile, height: tile }} />)}
+          cachePolicy="disk" style={{ position: 'absolute', left: entry.x, top: entry.y, width: tile, height: tile, opacity: 0.53 }} />)}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#10252D66' }]} />
         {selected && <>
           {!!pixels && <View style={[mapStyles.circle, { width: pixels * 2, height: pixels * 2, borderRadius: pixels, left: x - pixels, top: y - pixels }]} />}
           <View style={[mapStyles.marker, { left: x - 5, top: y - 5 }]} />
@@ -76,7 +78,7 @@ export default function ZoneMap({ point, radius, onSelect }: { point?: Coordinat
 }
 
 const mapStyles = StyleSheet.create({
-  frame: { height, borderRadius: 16, overflow: 'hidden', backgroundColor: '#E2EFEB' },
-  circle: { position: 'absolute', borderColor: '#087F70', borderWidth: 2, backgroundColor: '#087F7033' },
-  marker: { position: 'absolute', borderRadius: 5, width: 10, height: 10, backgroundColor: '#115E59', borderColor: '#fff', borderWidth: 2 },
+  frame: { height, borderRadius: 16, overflow: 'hidden', backgroundColor: palette.surface },
+  circle: { position: 'absolute', borderColor: palette.accent, borderWidth: 2, backgroundColor: '#087F7033' },
+  marker: { position: 'absolute', borderRadius: 5, width: 10, height: 10, backgroundColor: palette.accent, borderColor: palette.text, borderWidth: 2 },
 });

@@ -1,10 +1,13 @@
+import { AuthBrand, PasswordField } from '../components/auth-fields';
+import { MotionPressable, Reveal } from '../components/smarthealth-motion';
+import { ScreenBackdrop } from '../components/screen-backdrop';
+import { palette, primaryGradient } from '../smarthealth-theme';
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import {
     ActivityIndicator,
     KeyboardAvoidingView,
     Platform,
-    Pressable,
     ScrollView,
     StyleSheet,
     Text,
@@ -47,6 +50,7 @@ export default function LoginScreen() {
         const timeout = setTimeout(() => controller.abort(), 90_000);
 
         try {
+            console.log('SMARTHEALTH LOGIN API:', API_URL);
             const response = await fetch(`${API_URL}/auth/login`, {
                 method: 'POST',
                 headers: {
@@ -125,6 +129,7 @@ export default function LoginScreen() {
 
     return (
         <SafeAreaView style={styles.safeArea}>
+            <ScreenBackdrop />
             <KeyboardAvoidingView
                 style={styles.flex}
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -133,8 +138,8 @@ export default function LoginScreen() {
                     contentContainerStyle={styles.content}
                     keyboardShouldPersistTaps="handled"
                 >
-                    <View style={styles.card}>
-                        <Text style={styles.brand}>♡ SmartHealth</Text>
+                    <Reveal style={styles.card}>
+                        <AuthBrand />
 
                         {profile ? (
                             <>
@@ -156,7 +161,7 @@ export default function LoginScreen() {
                                     свяжем авторизацию с главной страницей.
                                 </Text>
 
-                                <Pressable
+                                <MotionPressable
                                     accessibilityRole="button"
                                     style={styles.button}
                                     onPress={() => {
@@ -167,7 +172,7 @@ export default function LoginScreen() {
                                     <Text style={styles.buttonText}>
                                         Вернуться ко входу
                                     </Text>
-                                </Pressable>
+                                </MotionPressable>
                             </>
                         ) : (
                             <>
@@ -183,7 +188,7 @@ export default function LoginScreen() {
                                     accessibilityLabel="Email"
                                     style={styles.input}
                                     placeholder="name@example.com"
-                                    placeholderTextColor="#82938E"
+                                    placeholderTextColor={palette.muted}
                                     keyboardType="email-address"
                                     autoCapitalize="none"
                                     autoCorrect={false}
@@ -196,12 +201,12 @@ export default function LoginScreen() {
 
                                 <Text style={styles.label}>Пароль</Text>
 
-                                <TextInput
+                                <PasswordField
                                     accessibilityLabel="Пароль"
                                     style={styles.input}
                                     placeholder="Твой пароль"
-                                    placeholderTextColor="#82938E"
-                                    secureTextEntry={!showPassword}
+                                    placeholderTextColor={palette.muted}
+                                    visibility={{ visible: showPassword, toggle: () => setShowPassword((value) => !value) }}
                                     autoCapitalize="none"
                                     autoCorrect={false}
                                     autoComplete="current-password"
@@ -212,25 +217,6 @@ export default function LoginScreen() {
                                     onSubmitEditing={() => void handleLogin()}
                                     returnKeyType="go"
                                 />
-
-                                <Pressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel={
-                                        showPassword
-                                            ? 'Скрыть пароль'
-                                            : 'Показать пароль'
-                                    }
-                                    onPress={() => {
-                                        setShowPassword((value) => !value);
-                                    }}
-                                    style={styles.passwordToggle}
-                                >
-                                    <Text style={styles.link}>
-                                        {showPassword
-                                            ? 'Скрыть пароль'
-                                            : 'Показать пароль'}
-                                    </Text>
-                                </Pressable>
 
                                 {!loading && <GoogleButton onToken={async (token) => {
                                     const response = await fetch(API_URL + '/auth/me', {
@@ -258,7 +244,7 @@ export default function LoginScreen() {
                                     </Text>
                                 ) : null}
 
-                                <Pressable
+                                <MotionPressable
                                     accessibilityRole="button"
                                     disabled={loading}
                                     onPress={() => void handleLogin()}
@@ -272,7 +258,7 @@ export default function LoginScreen() {
                                     ) : (
                                         <Text style={styles.buttonText}>Войти</Text>
                                     )}
-                                </Pressable>
+                                </MotionPressable>
 
                                 {loading ? (
                                     <Text style={styles.note}>
@@ -286,7 +272,7 @@ export default function LoginScreen() {
                                 </Link>
                             </>
                         )}
-                    </View>
+                    </Reveal>
                 </ScrollView>
             </KeyboardAvoidingView>
         </SafeAreaView>
@@ -299,7 +285,7 @@ const styles = StyleSheet.create({
     },
     safeArea: {
         flex: 1,
-        backgroundColor: '#F4F8F7',
+        backgroundColor: palette.background,
     },
     content: {
         flexGrow: 1,
@@ -310,59 +296,49 @@ const styles = StyleSheet.create({
         width: '100%',
         maxWidth: 440,
         alignSelf: 'center',
-        backgroundColor: '#FFFFFF',
-        borderRadius: 28,
-        padding: 24,
+        backgroundColor: palette.surface,
+        borderRadius: 22,
+        padding: 22,
+        boxShadow: '0 16px 44px #02090966',
         borderWidth: 1,
-        borderColor: '#E1ECE7',
-    },
-    brand: {
-        fontSize: 25,
-        fontWeight: '800',
-        color: '#087F70',
-        marginBottom: 32,
+        borderColor: palette.border,
     },
     title: {
         fontSize: 28,
         fontWeight: '800',
-        color: '#163442',
+        color: palette.text,
         marginBottom: 12,
     },
     description: {
         fontSize: 15,
         lineHeight: 23,
-        color: '#6C7F87',
+        color: palette.muted,
     },
     label: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#34534F',
+        color: palette.text,
         marginTop: 22,
         marginBottom: 9,
     },
     input: {
         minHeight: 52,
         borderWidth: 1,
-        borderColor: '#D8E5DF',
+        borderColor: palette.border,
         borderRadius: 14,
         paddingHorizontal: 15,
         paddingVertical: 13,
         fontSize: 16,
-        color: '#163442',
-        backgroundColor: '#FAFCFB',
-    },
-    passwordToggle: {
-        alignSelf: 'flex-end',
-        paddingVertical: 14,
-        minHeight: 44,
+        color: palette.text,
+        backgroundColor: palette.surfaceRaised,
     },
     link: {
-        color: '#087F70',
+        color: palette.accent,
         fontWeight: '600',
         fontSize: 13,
     },
     forgotLink: {
-        color: '#087F70',
+        color: palette.accent,
         fontWeight: '600',
         fontSize: 13,
         textAlign: 'right',
@@ -370,15 +346,16 @@ const styles = StyleSheet.create({
         marginBottom: 8,
     },
     registerLink: {
-        color: '#087F70',
+        color: palette.accent,
         textAlign: 'center',
         paddingVertical: 16,
         marginTop: 12,
         fontSize: 14,
     },
     button: {
+        backgroundImage: primaryGradient,
         minHeight: 54,
-        backgroundColor: '#087F70',
+        backgroundColor: palette.emerald,
         borderRadius: 15,
         justifyContent: 'center',
         alignItems: 'center',
@@ -386,7 +363,7 @@ const styles = StyleSheet.create({
         marginTop: 14,
     },
     buttonText: {
-        color: '#FFFFFF',
+        color: palette.text,
         fontSize: 16,
         fontWeight: '700',
         textAlign: 'center',
@@ -395,28 +372,28 @@ const styles = StyleSheet.create({
         opacity: 0.65,
     },
     error: {
-        color: '#A93434',
-        backgroundColor: '#FFF0F0',
+        color: palette.danger,
+        backgroundColor: palette.dangerSurface,
         padding: 13,
         borderRadius: 12,
         fontSize: 14,
         lineHeight: 21,
     },
     note: {
-        color: '#73867F',
+        color: palette.muted,
         fontSize: 13,
         lineHeight: 20,
         marginTop: 18,
     },
     profileBox: {
         padding: 18,
-        backgroundColor: '#E6F3EC',
+        backgroundColor: palette.emeraldDark,
         borderRadius: 16,
         marginTop: 24,
         gap: 6,
     },
     name: {
-        color: '#28534A',
+        color: palette.accent,
         fontSize: 20,
         fontWeight: '700',
     },
