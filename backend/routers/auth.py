@@ -99,7 +99,7 @@ def issue_registration(email: str, name: str, password: str) -> None:
 @router.post("/register", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED)
 def register(data: RegisterRequest, request: Request, tasks: BackgroundTasks):
     email = str(data.email).lower()
-    check_rate_limit("register_ip", get_client_ip(request), limit=5, window_seconds=3600)
+    check_rate_limit("register_ip", get_client_ip(request), limit=50, window_seconds=3600)
     check_rate_limit("register_email", email, limit=3, window_seconds=900)
     tasks.add_task(issue_registration, email, data.name, data.password)
     return MessageResponse(message="Если регистрация доступна, код будет отправлен на почту")
