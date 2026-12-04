@@ -31,7 +31,6 @@ type Rule = {
 
 const METRICS: { value: Metric; label: string }[] = [
     { value: 'heart_rate', label: 'Пульс' },
-    { value: 'spo2', label: 'SpO₂' },
     { value: 'battery_level', label: 'Заряд' },
 ];
 
@@ -329,7 +328,7 @@ export default function AlertRulesScreen() {
                     metric !== 'heart_rate' &&
                     (boundary < 0 || boundary > 100)
                 ) {
-                    throw new Error('Для SpO₂ и заряда допустимы границы от 0 до 100.');
+                    throw new Error('Для заряда допустимы границы от 0 до 100.');
                 }
             }
 
@@ -467,7 +466,7 @@ export default function AlertRulesScreen() {
 
                                 <Text style={styles.note}>
                                     Можно оставить одну границу пустой.
-                                    Пульс — уд/мин, SpO₂ и заряд — проценты.
+                                    Пульс — уд/мин, заряд — проценты.
                                 </Text>
 
                                 <Text style={styles.label}>
@@ -516,11 +515,11 @@ export default function AlertRulesScreen() {
 
                             <Text style={styles.subtitle}>Сохранённые правила</Text>
 
-                            {!loading && rules.length === 0 ? (
+                            {!loading && rules.every((rule) => rule.metric === "spo2") ? (
                                 <Text style={styles.note}>Правил пока нет.</Text>
                             ) : null}
 
-                            {rules.map((rule) => (
+                            {rules.filter((rule) => rule.metric !== "spo2").map((rule) => (
                                 <View key={rule.id} style={styles.card}>
                                     <View style={styles.row}>
                                         <Text style={styles.subtitle}>

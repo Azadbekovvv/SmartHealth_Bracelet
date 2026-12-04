@@ -1,7 +1,7 @@
 import logging
 import time
 from collections import OrderedDict
-from datetime import datetime
+from datetime import datetime, timezone
 from threading import Lock
 
 import httpx
@@ -64,9 +64,12 @@ def lookup(point: tuple[float, float]) -> AirEstimate:
         }, timeout=5.0)
         response.raise_for_status()
         values = response.json()["current"]
-        values["time"] += "Z"
-        values["category"] = category(int(values["us_aqi"]))
-        result = AirEstimate.model_validate(values)
+        measured_at = datetime.fromisoformat(values["time"])
+        if measured_at.tzinfo is None:
+            measured_at = measured_at.replace(tzinfo=timezone.utc)
+        result = AirEstimate.model_validate({
+            **values, "time": measured_at, "category": category(int(values["us_aqi"])),
+        })
     except (httpx.HTTPError, ValueError, TypeError, KeyError, ValidationError) as exc:
         if entry and now - entry[0] < STALE_SECONDS:
             return entry[1].model_copy(update={"stale": True})

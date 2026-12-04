@@ -1,8 +1,8 @@
 import { palette } from '../smarthealth-theme';
 import { StyleSheet, Text, View } from 'react-native';
 
-type Points = { id: number; heart_rate?: number | null; spo2?: number | null; battery_level?: number | null };
-const metrics = [['heart_rate', 'Пульс', 'уд/мин'], ['spo2', 'SpO₂', '%'], ['battery_level', 'Заряд', '%']] as const;
+type Points = { id: number; heart_rate?: number | null; battery_level?: number | null };
+const metrics = [['heart_rate', 'Пульс', 'уд/мин'], ['battery_level', 'Заряд', '%']] as const;
 
 export default function TrendChart({ readings }: { readings: Points[] }) {
   return (

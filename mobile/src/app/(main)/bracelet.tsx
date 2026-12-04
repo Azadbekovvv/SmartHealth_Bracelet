@@ -710,12 +710,6 @@ export default function BraceletScreen() {
                         </Text>
                       </View>
 
-                      <View style={styles.metricRow}>
-                        <Text style={styles.description}>SpO₂</Text>
-                        <Text style={styles.value}>
-                          {showValue(measurement?.spo2, '%')}
-                        </Text>
-                      </View>
 
                       <View style={styles.metricRow}>
                         <Text style={styles.description}>Заряд</Text>
@@ -761,9 +755,6 @@ export default function BraceletScreen() {
                                 Пульс: {showValue(item.heart_rate, 'уд/мин')}
                               </Text>
 
-                              <Text style={styles.description}>
-                                SpO₂: {showValue(item.spo2, '%')}
-                              </Text>
 
                               <Text style={styles.description}>
                                 Заряд: {showValue(item.battery_level, '%')}

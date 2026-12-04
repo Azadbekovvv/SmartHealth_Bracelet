@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from '../interface-language'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import PasswordInput from './PasswordInput'
@@ -7,6 +8,7 @@ export default function PasswordRecovery({ apiUrl, initialEmail, onBack }: {
     initialEmail: string
     onBack: (email: string, changed: boolean) => void
 }) {
+    const ui = useInterfaceLanguage()
     const [email, setEmail] = useState(initialEmail)
     const [code, setCode] = useState('')
     const [password, setPassword] = useState('')
@@ -53,17 +55,17 @@ export default function PasswordRecovery({ apiUrl, initialEmail, onBack }: {
 
     return (
         <>
-            <h2>Восстановление пароля</h2>
+            <h2>{ui.recover}</h2>
             <form onSubmit={submit}>
                 <label htmlFor="recovery-email">Email</label>
                 <input id="recovery-email" type="email" inputMode="email" autoComplete="email" value={email}
                     onChange={(event) => setEmail(event.target.value)} disabled={busy || phase === 'reset'} required />
                 {phase === 'reset' && (
                     <>
-                        <label htmlFor="recovery-code">Шестизначный код</label>
+                        <label htmlFor="recovery-code">{ui.t("Шестизначный код")}</label>
                         <input id="recovery-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
                             value={code} maxLength={6} onChange={(event) => setCode(event.target.value)} disabled={busy} required />
-                        <label htmlFor="recovery-password">Новый пароль</label>
+                        <label htmlFor="recovery-password">{ui.t("Новый пароль")}</label>
                         <PasswordInput id="recovery-password" autoComplete="new-password" minLength={8} maxLength={128}
                             value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} required />
                         <label htmlFor="recovery-confirmation">Повтори пароль</label>
@@ -72,7 +74,7 @@ export default function PasswordRecovery({ apiUrl, initialEmail, onBack }: {
                     </>
                 )}
                 {feedback && <p className="auth-success-message" role="status">{feedback}</p>}
-                {error && <p className="error-message" role="alert">{error}</p>}
+                {error && <p className="error-message" role="alert">{ui.t(error)}</p>}
                 <button type="submit" className="primary-button" disabled={busy}>
                     {busy ? 'Отправляем…' : phase === 'request' ? 'Отправить код' : 'Сменить пароль'}
                 </button>
@@ -83,8 +85,8 @@ export default function PasswordRecovery({ apiUrl, initialEmail, onBack }: {
                     setCode('')
                     setError('')
                     setFeedback('')
-                }}>Запросить новый код</button>}
-                <button type="button" className="secondary-button" disabled={busy} onClick={() => onBack(email, false)}>Ко входу</button>
+                }}>{ui.t("Запросить новый код")}</button>}
+                <button type="button" className="secondary-button" disabled={busy} onClick={() => onBack(email, false)}>{ui.t("Ко входу")}</button>
             </div>
         </>
     )

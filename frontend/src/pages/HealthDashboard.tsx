@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowRight, Droplet, HeartPulse } from 'lucide-react'
+import { ArrowRight, HeartPulse } from 'lucide-react'
 import braceletArt from '../assets/bracelet-render.png'
 import type { Api } from './WellnessPanel'
 
 export type Device = { id: number; name: string; serial_number: string; last_seen_at: string | null; detached_at?: string | null }
-export type Metric = 'heart_rate' | 'spo2'
+export type Metric = 'heart_rate'
 type Period = 'day' | 'week' | 'month' | 'year'
 type Sample = { value: number; time: string }
 type Summary = {
   minimum: number | null; maximum: number | null; average: number | null; count: number
   time_zone: string; points: Sample[]; measurements: Sample[]
 }
-type Reading = { heart_rate: number | null; spo2: number | null; battery_level: number | null; measured_at: string }
-const metrics = { heart_rate: { name: 'Пульс', unit: 'уд/мин', Icon: HeartPulse }, spo2: { name: 'Кислород', unit: '%', Icon: Droplet } } as const
+type Reading = { heart_rate: number | null; battery_level: number | null; measured_at: string }
+const metrics = { heart_rate: { name: 'Пульс', unit: 'уд/мин', Icon: HeartPulse } } as const
 const periods = { day: 'День', week: 'Неделя', month: 'Месяц', year: 'Год' } as const
 
 function Chart({ summary, metric, period }: { summary: Summary; metric: Metric; period: Period }) {
@@ -81,14 +81,9 @@ export function HealthDashboard({ api, device, openDevice, openHealth }: {
         : 'Подключить браслет'}</small></span>
       <img src={braceletArt} className="sh-bracelet-art" alt="" />
     </button>
-    <div className="sh-metrics">
-      {(['heart_rate', 'spo2'] as const).map((metric) => {
-        const { name, unit, Icon } = metrics[metric]
-        return <button type="button" className={`sh-metric ${metric}`} key={metric} disabled={!device} onClick={() => openHealth(metric)}>
-          <Icon size={22} aria-hidden="true" /><span>{name}</span><strong>{current?.[metric] ?? '—'}</strong><small>{unit}</small>
-        </button>
-      })}
-    </div>
+    <button type="button" className="sh-metric heart_rate" disabled={!device} onClick={() => openHealth('heart_rate')}>
+      <HeartPulse size={22} aria-hidden="true" /><span>Пульс</span><strong>{current?.heart_rate ?? '—'}</strong><small>уд/мин · Браслет</small>
+    </button>
     {data?.latest && !current && <p className="sh-summary">Последние показания доступны в истории здоровья.</p>}
     <section className="wellness-card">
       <h2>Динамика пульса</h2>
@@ -100,7 +95,7 @@ export function HealthDashboard({ api, device, openDevice, openHealth }: {
 }
 
 export function HealthHistory({ api, device, initial }: { api: Api; device?: Device; initial: Metric }) {
-  const [metric, setMetric] = useState<Metric>(initial)
+  const metric = initial
   const [period, setPeriod] = useState<Period>('day')
   const [offset, setOffset] = useState(0)
   const [summary, setSummary] = useState<Summary>()
@@ -119,8 +114,6 @@ export function HealthHistory({ api, device, initial }: { api: Api; device?: Dev
     <h1>История здоровья</h1>
     <section className="wellness-card">
       {!device && <p>Для просмотра истории выбери браслет.</p>}
-      <div className="wellness-tabs">{(['heart_rate', 'spo2'] as const).map((id) => <button type="button" key={id} className="secondary-button"
-        aria-pressed={metric === id} onClick={() => { if (metric !== id) { reset(); setOffset(0); setMetric(id) } }}>{metrics[id].name}</button>)}</div>
       <div className="wellness-tabs">{(Object.entries(periods) as [Period, string][]).map(([id, label]) => <button type="button" key={id} className="secondary-button"
         aria-pressed={period === id} onClick={() => { if (period !== id) { reset(); setOffset(0); setPeriod(id) } }}>{label}</button>)}</div>
       {error && <><p role="alert">{error}</p><button type="button" className="secondary-button" onClick={() => { reset(); setRetry(retry + 1) }}>Повторить</button></>}

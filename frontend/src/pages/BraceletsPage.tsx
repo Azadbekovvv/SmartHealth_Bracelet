@@ -1,3 +1,4 @@
+import { interfaceLanguage, useInterfaceLanguage } from '../interface-language';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Activity, Bell, CalendarDays, ChevronRight, Footprints, HeartPulse, House, MapPin, Sparkles, UserRound, Watch, LogOut } from 'lucide-react'
@@ -7,6 +8,7 @@ import AlertRulesPanel from './AlertRulesPanel'
 import WellnessPanel, { ActivityPanel, AirPanel } from './WellnessPanel'
 import type { Appearance } from './WellnessPanel'
 import AssistantPage from './AssistantPage'
+import AvatarPreview from './AvatarPreview'
 import PlannerPanel from './PlannerPanel'
 import { HealthDashboard, HealthHistory } from './HealthDashboard'
 import type { Device, Metric } from './HealthDashboard'
@@ -19,8 +21,8 @@ const SafeZonesPage = lazy(() => import('./SafeZonesPage'))
 
 type View = 'home' | 'activity' | 'planner' | 'ai' | 'profile' | 'bracelet' | 'health' | 'notifications' | 'safe-zones'
 const mainNav = [
-    ['home', 'Главная', House], ['activity', 'Активность', Footprints], ['planner', 'Мой день', CalendarDays],
-    ['ai', 'AI', Sparkles], ['profile', 'Профиль', UserRound],
+    ['home', 'home', House], ['activity', 'activity', Footprints], ['planner', 'planner', CalendarDays],
+    ['ai', 'AI', Sparkles], ['profile', 'profile', UserRound],
 ] as const
 
 type Props = {
@@ -66,6 +68,7 @@ export default function BraceletsPage({
     const [historyId, setHistoryId] = useState<number>()
     const [activity, setActivity] = useState<{ current_streak: number; longest_streak: number; month: { days_goal_reached: number } }>()
     const [hour, setHour] = useState(() => new Date().getHours())
+    const ui = useInterfaceLanguage()
     const [theme, setTheme] = useState<Appearance>('light')
 
     const wellnessApi = useCallback(async <T,>(path: string, method = 'GET', data?: object, signal?: AbortSignal): Promise<T> => {
@@ -90,15 +93,15 @@ export default function BraceletsPage({
 
     useEffect(() => {
         let active = true
-        void wellnessApi<{ preferences: { theme?: Appearance } }>('/settings')
-            .then(({ preferences }) => { if (active) setTheme(preferences.theme ?? 'light') }).catch(() => {})
+        void wellnessApi<{ preferences: { theme?: Appearance; language?: string } }>('/settings')
+            .then(({ preferences }) => { if (active) { setTheme(preferences.theme ?? 'light'); interfaceLanguage.set(preferences.language) } }).catch(() => {})
         return () => { active = false }
     }, [wellnessApi])
 
     useEffect(() => {
         if (view !== 'home') return
         let active = true
-        void wellnessApi<{ count: number }>('/notifications/unread-count')
+        void wellnessApi<{ count: number }>('/notifications/unread-count?exclude_spo2=true')
             .then(({ count }) => { if (active) setUnread(count) }).catch(() => {})
         return () => { active = false }
     }, [wellnessApi, view])
@@ -254,9 +257,9 @@ export default function BraceletsPage({
 
     return (
         <div className="dashboard sh-app" data-theme={theme} data-view={view}>
-            <nav className="sh-nav" aria-label="Основная навигация">
+            <nav className="sh-nav" aria-label={ui.t('Основная навигация')}>
                 {mainNav.map(([id, label, Icon]) => <button key={id} type="button" aria-current={view === id ? 'page' : undefined}
-                    onClick={() => show(id)}><Icon size={22} aria-hidden="true" /><span>{label}</span></button>)}
+                    onClick={() => show(id)}><Icon size={22} aria-hidden="true" /><span>{label === "AI" ? label : ui[label]}</span></button>)}
             </nav>
             <header className="dashboard-header">
                 <div className="dashboard-brand">
@@ -268,7 +271,7 @@ export default function BraceletsPage({
                     className="secondary-button sh-bell"
                     type="button"
                     onClick={() => show('notifications')}
-                    aria-label={`Уведомления${unread ? ', непрочитанных ' + unread : ''}`}
+                    aria-label={unread ? `${ui.notifications}, ${ui.unread} ${unread}` : ui.notifications}
                 >
                     <Bell size={22} aria-hidden="true" />
                     {!!unread && unread}
@@ -281,18 +284,18 @@ export default function BraceletsPage({
                     <button className="secondary-button" type="button" onClick={zoneTracker.dismiss}>Закрыть</button>
                 </div>}
                 {view === 'home' && <>
-                    <h1>{greeting}, {userName}!</h1>
-                    {loading ? <p role="status">Загружаем аккаунт…</p> : error ? <p role="alert" className="error-message">{error}</p>
+                    <h1>{ui.t(greeting)}, {userName}!</h1>
+                    {loading ? <p role="status">{ui.t("Загружаем аккаунт…")}</p> : error ? <p role="alert" className="error-message">{ui.t(error)}</p>
                         : <HealthDashboard api={wellnessApi} device={activeDevice} openDevice={() => show('bracelet')} openHealth={(value) => showHistory(value)} />}
                     <AirPanel api={wellnessApi} />
                 </>}
-                {view === 'activity' && <><h1>Активность</h1><ActivityPanel api={wellnessApi} /></>}
+                {view === 'activity' && <><h1>{ui.activity}</h1><ActivityPanel api={wellnessApi} /></>}
                 {visitedPlanner && <div hidden={view !== 'planner'} className="sh-section"><PlannerPanel api={wellnessApi} /></div>}
                 {view === 'ai' && <AssistantPage api={wellnessApi} />}
                 {view === 'profile' && <>
-                    <h1>Профиль</h1>
+                    <h1>{ui.profile}</h1>
                     <section className="wellness-card">
-                        <span className="sh-avatar" aria-hidden="true">{userName.trim().slice(0, 1).toUpperCase()}</span>
+                        <AvatarPreview initials={userName.trim().slice(0, 1).toUpperCase()} />
                         <h2>{userName}</h2>
                         {activity && <p>Серия {activity.current_streak} дн. · Рекорд {activity.longest_streak} дн. · Целей за месяц {activity.month.days_goal_reached}</p>}
                         <div className="sh-profile-links">
@@ -303,14 +306,14 @@ export default function BraceletsPage({
                                 ['Уведомления', Bell, () => show('notifications')],
                                 ['Безопасные зоны', MapPin, () => show('safe-zones')],
                             ] as const).map(([label, Icon, action]) => <button key={label} className="secondary-button" type="button" onClick={action}>
-                                <Icon size={18} aria-hidden="true" />{label}<ChevronRight size={17} aria-hidden="true" />
+                                <Icon size={18} aria-hidden="true" />{ui.t(label)}<ChevronRight size={17} aria-hidden="true" />
                             </button>)}
                         </div>
                         <details><summary>Помощь и о приложении</summary><p>SmartHealth 2.0. Для BLE и биометрии используй мобильное приложение.</p></details>
                         {accountPanel}
                     </section>
                     <WellnessPanel api={wellnessApi} onName={onName} onTheme={setTheme} onLogout={onLogout} />
-                    <button className="secondary-button" type="button" onClick={onLogout}><LogOut size={18} /> Выйти</button>
+                    <button className="secondary-button" type="button" onClick={onLogout}><LogOut size={18} />{ui.t("Выйти")}</button>
                 </>}
                 {view === 'health' && <HealthHistory api={wellnessApi} initial={metric}
                     device={historyId ? bracelets.find((device) => device.id === historyId) : activeDevice ?? bracelets[0]} />}
@@ -320,7 +323,7 @@ export default function BraceletsPage({
                 </Suspense>}
                 {view === 'bracelet' && <>
                 <div className="section-heading">
-                    <h1>Мой браслет</h1>
+                    <h1>{ui.t("Мой браслет")}</h1>
 
                     <button
                         className="secondary-button"
@@ -404,7 +407,7 @@ export default function BraceletsPage({
                 {!loading && !error && bracelets.length === 0 && (
                     <div className="bracelet-card">
                         <Watch size={30} />
-                        <h3>Браслетов пока нет</h3>
+                        <h3>{ui.t("Браслетов пока нет")}</h3>
                         <p>У этого аккаунта ещё нет привязанных устройств.</p>
                         <p>Bluetooth и синхронизация доступны в нативном приложении с зарегистрированным устройством SmartHealth.</p>
                     </div>
@@ -463,12 +466,12 @@ export default function BraceletsPage({
                                     </Suspense>
                                 )}
 
-                                <button className="secondary-button" type="button" onClick={() => showHistory('heart_rate', bracelet.id)}>История здоровья</button>
+                                <button className="secondary-button" type="button" onClick={() => showHistory('heart_rate', bracelet.id)}>{ui.t("История здоровья")}</button>
                                 {!bracelet.detached_at && <div className="wellness-tabs">
                                     <button className="secondary-button" type="button" disabled={detaching} onClick={() => void detach(bracelet.id)}>
                                         {detachId === bracelet.id ? 'Подтвердить отвязку' : 'Отвязать устройство'}
                                     </button>
-                                    {detachId === bracelet.id && <button className="secondary-button" type="button" onClick={() => setDetachId(undefined)}>Отмена</button>}
+                                    {detachId === bracelet.id && <button className="secondary-button" type="button" onClick={() => setDetachId(undefined)}>{ui.t("Отмена")}</button>}
                                 </div>}
 
                                 <div className="last-seen">

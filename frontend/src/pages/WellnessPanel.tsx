@@ -1,3 +1,5 @@
+import { interfaceLanguage, useInterfaceLanguage } from '../interface-language'
+import { locateForAirQuality } from '../../../shared/air-quality-location'
 import { useEffect, useState } from 'react'
 import { Flame, Footprints, ShieldCheck, Star, Trophy } from 'lucide-react'
 import ProgressRing from './ProgressRing'
@@ -34,6 +36,7 @@ const formatDate = (time: string) => new Date(time).toLocaleString()
 const fail = (reason: unknown) => reason instanceof Error ? reason.message : 'Не удалось выполнить запрос.'
 
 export function ActivityPanel({ api }: { api: Api }) {
+    const ui = useInterfaceLanguage()
     const [activity, setActivity] = useState<Activity>()
     const [goal, setGoal] = useState('10000')
     const [zone, setZone] = useState('UTC')
@@ -72,28 +75,28 @@ export function ActivityPanel({ api }: { api: Api }) {
     return (
         <section className="wellness-card">
             <ProgressRing progress={progress} label="Цель по шагам">
-                <Footprints size={22} aria-hidden="true" /><strong>{today?.steps.toLocaleString() ?? '—'}</strong><span>шагов сегодня</span>
+                <Footprints size={22} aria-hidden="true" /><strong>{today?.steps.toLocaleString() ?? '—'}</strong><span>{ui.t("шагов сегодня")}</span>
             </ProgressRing>
             <p>Дневная цель · {activity?.daily_goal.toLocaleString() ?? '10 000'} шагов</p>
             <p>История синхронизируется с поддерживаемого шагомера. В браузере счётчика нет.</p>
             {activity && (
                 <>
                     <div className="sh-status-grid">
-                        <div><Flame size={20} color="#FFAB58" aria-hidden="true" /><small>Серия</small><strong>{activity.current_streak} дн.</strong></div>
-                        <div><Trophy size={20} color="#FFD16D" aria-hidden="true" /><small>Рекорд</small><strong>{activity.longest_streak} дн.</strong></div>
-                        <div><Star size={20} color="#BB83FF" aria-hidden="true" /><small>Достижения за 30 дней</small><strong>{calendar.filter(({ entry }) => entry?.goal_reached).length}</strong></div>
+                        <div><Flame size={20} color="#FFAB58" aria-hidden="true" /><small>{ui.t("Серия")}</small><strong>{activity.current_streak} дн.</strong></div>
+                        <div><Trophy size={20} color="#FFD16D" aria-hidden="true" /><small>{ui.t("Рекорд")}</small><strong>{activity.longest_streak} дн.</strong></div>
+                        <div><Star size={20} color="#BB83FF" aria-hidden="true" /><small>{ui.t("Достижения за 30 дней")}</small><strong>{calendar.filter(({ entry }) => entry?.goal_reached).length}</strong></div>
                     </div>
                     <p>7 дней · {activity.week.total_steps.toLocaleString()} шагов. 30 дней · {activity.month.total_steps.toLocaleString()} шагов.</p>
-                    <h3>График активности</h3>
+                    <h3>{ui.t("График активности")}</h3>
                     <div className="wellness-tabs">{([[1, 'День'], [7, 'Неделя'], [30, 'Месяц']] as const).map(([days, label]) =>
-                        <button key={days} type="button" className="secondary-button" aria-pressed={days === period} onClick={() => setPeriod(days)}>{label}</button>)}</div>
+                        <button key={days} type="button" className="secondary-button" aria-pressed={days === period} onClick={() => setPeriod(days)}>{ui.t(label)}</button>)}</div>
                     {points.some(({ entry }) => entry) ? <div className="sh-activity-bars" key={period}>
                         {points.map(({ key, entry }) => <span key={key} title={key + ' · ' + (entry?.steps ?? 'нет данных')}
                             data-empty={!entry} style={{ height: 4 + (entry?.steps ?? 0) / maximum * 76 }} />)}
-                    </div> : <p>Шагов за этот период пока нет.</p>}
-                    <h3>История шагов</h3>
+                    </div> : <p>{ui.t("Шагов за этот период пока нет.")}</p>}
+                    <h3>{ui.t("История шагов")}</h3>
                     {points.filter(({ entry }) => entry).reverse().map(({ key, entry }) => <p key={key}>{key} · {entry?.steps.toLocaleString()} шагов</p>)}
-                    <h3>Календарь активности</h3>
+                    <h3>{ui.t("Календарь активности")}</h3>
                     <div className="activity-calendar" aria-label="Активность за последние 30 дней">
                         {calendar.map(({ key, entry }) => (
                             <span key={key} className={entry?.goal_reached ? 'reached' : ''}
@@ -101,34 +104,28 @@ export function ActivityPanel({ api }: { api: Api }) {
                         ))}
                     </div>
                     <form onSubmit={(event) => { event.preventDefault(); void save() }}>
-                        <label>Цель на день <input type="number" min={1} max={100000} value={goal} onChange={(event) => setGoal(event.target.value)} required /></label>
-                        <label>Часовой пояс <input value={zone} onChange={(event) => setZone(event.target.value)} required /></label>
-                        <button type="button" className="secondary-button" onClick={() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone)}>Использовать часовой пояс устройства</button>
-                        <button type="submit" className="secondary-button" disabled={busy}>Сохранить</button>
+                        <label>{ui.t("Цель на день")}<input type="number" min={1} max={100000} value={goal} onChange={(event) => setGoal(event.target.value)} required /></label>
+                        <label>{ui.t("Часовой пояс")}<input value={zone} onChange={(event) => setZone(event.target.value)} required /></label>
+                        <button type="button" className="secondary-button" onClick={() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone)}>{ui.t("Использовать часовой пояс устройства")}</button>
+                        <button type="submit" className="secondary-button" disabled={busy}>{ui.t("Сохранить")}</button>
                     </form>
                 </>
             )}
-            {busy && <p role="status">Загрузка…</p>}
-            {error && <p role="alert" className="error-message">{error}</p>}
+            {busy && <p role="status">{ui.t("Загрузка…")}</p>}
+            {error && <p role="alert" className="error-message">{ui.t(error)}</p>}
         </section>
     )
 }
 
 export function AirPanel({ api }: { api: Api }) {
+    const ui = useInterfaceLanguage()
     const [air, setAir] = useState<Air>()
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
     async function load() {
         setBusy(true); setError('')
         try {
-            if (!navigator.geolocation) throw new Error('Геолокация недоступна в этом браузере.')
-            const coords = await new Promise<GeolocationCoordinates>((resolve, reject) => {
-                navigator.geolocation.getCurrentPosition(
-                    (result) => resolve(result.coords),
-                    () => reject(new Error('Разреши доступ к геолокации или повтори позже.')),
-                    { maximumAge: 300000, timeout: 8000 },
-                )
-            })
+            const coords = await locateForAirQuality()
             setAir(await api('/air-quality', 'POST', {
                 latitude: Math.round(coords.latitude * 10) / 10, longitude: Math.round(coords.longitude * 10) / 10,
             }))
@@ -136,20 +133,20 @@ export function AirPanel({ api }: { api: Api }) {
     }
     return (
         <section className="wellness-card">
-            <h2 className="sh-icon-heading"><ShieldCheck size={22} aria-hidden="true" />Качество воздуха</h2>
-            {air && (
+            <h2 className="sh-icon-heading"><ShieldCheck size={22} aria-hidden="true" />{ui.t("Качество воздуха")}</h2>
+            {air ? (
                 <>
-                    <p><strong>US AQI {air.us_aqi} · {airLabels[air.category]}</strong></p>
+                    <p><strong>US AQI {air.us_aqi} · {airLabels[air.category] ?? air.category}</strong></p>
                     <p>PM2.5 {air.pm2_5} мкг/м³ · PM10 {air.pm10} мкг/м³</p>
                     <p>{air.stale || error ? 'Последняя доступная оценка · ' : 'Обновлено · '}{formatDate(air.time)}</p>
                     {air.us_aqi > 100 && <p>Перед интенсивной нагрузкой на улице проверь рекомендации местной службы качества воздуха.</p>}
                 </>
-            )}
+            ) : <p>{ui.t('Нет данных')}</p>}
             <p>Оценка наружного воздуха для приблизительного местоположения. Источник — <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noreferrer">Open-Meteo / CAMS</a>.</p>
             <button type="button" className="secondary-button" disabled={busy} onClick={() => void load()}>
-                {busy ? 'Загрузка…' : 'Разрешить геолокацию и обновить'}
+                {busy ? ui.loading : error ? ui.retry : air ? ui.t('Обновить') : ui.t('Разрешить геолокацию и обновить')}
             </button>
-            {error && <p role="alert" className="error-message">{error}</p>}
+            {error && <p role="alert" className="error-message">{ui.t(error)}</p>}
         </section>
     )
 }
@@ -157,6 +154,7 @@ export function AirPanel({ api }: { api: Api }) {
 export default function WellnessPanel({ api, onName, onTheme, onLogout }: {
     api: Api; onName: (name: string) => void; onTheme: (theme: Appearance) => void; onLogout: () => void
 }) {
+    const ui = useInterfaceLanguage()
     const [section, setSection] = useState<'settings' | 'sos'>('settings')
     const [account, setAccount] = useState<Account>()
     const [contacts, setContacts] = useState<Contact[]>([])
@@ -187,7 +185,7 @@ export default function WellnessPanel({ api, onName, onTheme, onLogout }: {
         setContacts(savedContacts); setEvents(history)
     }
 
-    const tabs = [['settings', 'Настройки аккаунта'], ['sos', 'Экстренные контакты']] as const
+    const tabs = [['settings', ui.settings], ['sos', 'Экстренные контакты']] as const
     return (
         <>
             <nav className="wellness-tabs" aria-label="Разделы SmartHealth">
@@ -198,22 +196,21 @@ export default function WellnessPanel({ api, onName, onTheme, onLogout }: {
             </nav>
             {section === 'settings' && account && (
                 <section className="wellness-card">
-                    <h2>Настройки аккаунта</h2>
+                    <h2>{ui.settings}</h2>
                     <p>{account.google_linked ? 'Аккаунт Google привязан.' : 'Аккаунт Google ещё не привязан.'}</p>
                     <form onSubmit={(event) => { event.preventDefault(); void action(async () => {
                         const updated = await api<Account>('/settings', 'PUT', { name: account.name, preferences: account.preferences })
-                        setAccount(updated); onName(updated.name); onTheme(updated.preferences.theme ?? 'light'); setNotice('Настройки сохранены.')
+                        setAccount(updated); onName(updated.name); onTheme(updated.preferences.theme ?? 'light'); interfaceLanguage.set(updated.preferences.language); setNotice('Настройки сохранены.')
                     }) }}>
                         <label>Имя <input value={account.name} maxLength={100} required onChange={(event) => setAccount({ ...account, name: event.target.value })} /></label>
-                        <label>Язык ответов ассистента
+                        <label>{ui.t('Язык интерфейса и ответов AI')}
                             <select value={account.preferences.language} onChange={(event) => setAccount({ ...account, preferences: {
                                 ...account.preferences, language: event.target.value as Preferences['language'],
                             } })}><option value="ru">Русский</option><option value="kk">Қазақша</option><option value="en">English</option></select>
                         </label>
-                        <label>Тема оформления
-                            <select value={account.preferences.theme ?? 'light'} onChange={(event) => setAccount({ ...account, preferences: {
+                        <label>{ui.t("Тема оформления")}<select value={account.preferences.theme ?? 'light'} onChange={(event) => setAccount({ ...account, preferences: {
                                 ...account.preferences, theme: event.target.value as Appearance,
-                            } })}><option value="light">Тёмная</option><option value="contrast">Повышенный контраст</option></select>
+                            } })}><option value="light">{ui.t("Тёмная")}</option><option value="contrast">{ui.t("Повышенный контраст")}</option></select>
                         </label>
                         <fieldset>
                             <legend>Push-уведомления</legend>
@@ -223,23 +220,23 @@ export default function WellnessPanel({ api, onName, onTheme, onLogout }: {
                                     onChange={(event) => setAccount({ ...account, preferences: { ...account.preferences, [preference]: event.target.checked } })} /> {label}</label>
                             })}
                         </fieldset>
-                        <button type="submit" disabled={busy} className="secondary-button">Сохранить</button>
+                        <button type="submit" disabled={busy} className="secondary-button">{ui.save}</button>
                     </form>
                     {account.has_password && (
                         <form onSubmit={(event) => { event.preventDefault(); void action(async () => {
                             await api('/settings/password', 'POST', { current_password: currentPassword, new_password: newPassword })
                             setCurrentPassword(''); setNewPassword(''); onLogout()
                         }) }}>
-                            <label>Текущий пароль <input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /></label>
-                            <label>Новый пароль <input type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} maxLength={128} required /></label>
-                            <button type="submit" disabled={busy} className="secondary-button">Сменить пароль</button>
+                            <label>{ui.t("Текущий пароль")}<input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /></label>
+                            <label>{ui.t("Новый пароль")}<input type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} maxLength={128} required /></label>
+                            <button type="submit" disabled={busy} className="secondary-button">{ui.t("Сменить пароль")}</button>
                         </form>
                     )}
                 </section>
             )}
             {section === 'sos' && (
                 <section className="wellness-card">
-                    <h2>Экстренные контакты</h2>
+                    <h2>{ui.t("Экстренные контакты")}</h2>
                     <p>Событие SOS приходит при нажатии физической кнопки браслета. Доставка зависит от связи и настройки канала.</p>
                     <form onSubmit={(event) => { event.preventDefault(); void action(async () => {
                         await api('/sos/contacts', 'POST', { name: contactName, email: contactEmail })
@@ -251,10 +248,10 @@ export default function WellnessPanel({ api, onName, onTheme, onLogout }: {
                     </form>
                     {contacts.map((contact) => (
                         <p key={contact.id}>{contact.name} · {contact.email} <button type="button" className="secondary-button" disabled={busy}
-                            onClick={() => void action(async () => { await api('/sos/contacts/' + contact.id, 'DELETE'); await loadSos() })}>Удалить</button></p>
+                            onClick={() => void action(async () => { await api('/sos/contacts/' + contact.id, 'DELETE'); await loadSos() })}>{ui.t("Удалить")}</button></p>
                     ))}
                     <h3>История SOS</h3>
-                    <button type="button" disabled={busy} className="secondary-button" onClick={() => void action(loadSos)}>Обновить</button>
+                    <button type="button" disabled={busy} className="secondary-button" onClick={() => void action(loadSos)}>{ui.t("Обновить")}</button>
                     {!events.length && <p>Событий пока нет.</p>}
                     {events.map((item) => (
                         <p key={item.bracelet_id + item.event_id}>{formatDate(item.received_at)} · {item.deliveries.length
@@ -263,7 +260,7 @@ export default function WellnessPanel({ api, onName, onTheme, onLogout }: {
                 </section>
             )}
             {notice && <p role="status">{notice}</p>}
-            {error && <p role="alert" className="error-message">{error}</p>}
+            {error && <p role="alert" className="error-message">{ui.t(error)}</p>}
         </>
     )
 }

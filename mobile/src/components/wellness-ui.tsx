@@ -18,10 +18,10 @@ export const wellnessStyles = StyleSheet.create({
   input: { minHeight: 48, padding: 12, borderColor: palette.border, borderWidth: 1, borderRadius: 12, color: palette.text, backgroundColor: palette.surface },
   button: { minHeight: 48, justifyContent: 'center', padding: 12, borderRadius: 13, backgroundColor: palette.emerald,
     backgroundImage: primaryGradient, borderWidth: 1, borderColor: '#38EAB168' },
-  buttonLabel: { color: palette.text, fontWeight: '700', textAlign: 'center' },
+  buttonLabel: { color: palette.text, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   quiet: { minHeight: 48, justifyContent: 'center', padding: 10, borderWidth: 1, borderColor: palette.border, borderRadius: 12,
     backgroundColor: palette.surfaceRaised },
-  quietLabel: { color: palette.accent, textAlign: 'center', fontWeight: '600' },
+  quietLabel: { color: palette.accent, textAlign: 'center', fontWeight: '600', flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
 });
 
@@ -34,7 +34,9 @@ export function WellnessButton({ title, onPress, disabled = false, quiet = false
       onPress={onPress} disabled={disabled}
       style={[quiet ? wellnessStyles.quiet : wellnessStyles.button,
         icon && { flexDirection: 'row', alignItems: 'center', gap: 8 },
+        { maxWidth: '100%', flexShrink: 1 },
         contrast && { borderColor: palette.text, borderWidth: 2 },
+        contrast && !quiet && { backgroundColor: '#075743', backgroundImage: 'none' },
         disabled && { opacity: 0.5 }]}>
       {icon && <SymbolView name={icon} tintColor={quiet ? palette.accent : palette.text} size={17} />}
       <Text style={[quiet ? wellnessStyles.quietLabel : wellnessStyles.buttonLabel, contrast && quiet && { color: palette.text }]}>{title}</Text>

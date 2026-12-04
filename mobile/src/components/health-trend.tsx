@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Reveal } from './smarthealth-motion';
 import { wellnessStyles as styles } from './wellness-ui';
 
-export type HealthMetric = 'heart_rate' | 'spo2';
+export type HealthMetric = 'heart_rate';
 export type HealthPeriod = 'day' | 'week' | 'month' | 'year';
 type Sample = { time: string; value: number };
 export type HealthSummary = {
@@ -12,7 +12,7 @@ export type HealthSummary = {
   time_zone: string; points: Sample[]; measurements: Sample[];
 };
 
-export const healthMetrics = { heart_rate: { title: 'Пульс', unit: 'уд/мин' }, spo2: { title: 'Кислород', unit: '%' } } as const;
+export const healthMetrics = { heart_rate: { title: 'Пульс', unit: 'уд/мин' } } as const;
 
 export function HealthTrend({ data, metric, period }: { data: HealthSummary; metric: HealthMetric; period: HealthPeriod }) {
   const [selectedTime, setSelectedTime] = useState<string>();
@@ -22,7 +22,7 @@ export function HealthTrend({ data, metric, period }: { data: HealthSummary; met
   const max = data.maximum ?? min;
   const selected = data.points.find((item) => item.time === selectedTime);
   const unit = healthMetrics[metric].unit;
-  const color = metric === 'spo2' ? palette.oxygen : palette.danger;
+  const color = palette.danger;
   const column = Math.max(48, chartWidth / data.points.length);
   const plotHeight = 112;
   const levels = data.points.map(({ value }) => plotHeight - 12 - (max === min ? 0.65 : (value - min) / (max - min)) * 92);

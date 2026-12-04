@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from '../interface-language';
 import { AuthBrand, PasswordField } from '../components/auth-fields';
 import { MotionPressable, Reveal } from '../components/smarthealth-motion';
 import { ScreenBackdrop } from '../components/screen-backdrop';
@@ -21,6 +22,7 @@ import { API_URL } from '../session';
 
 
 export default function ForgotPasswordScreen() {
+  const ui = useInterfaceLanguage();
     const [step, setStep] = useState(1);
     const [email, setEmail] = useState('');
     const [code, setCode] = useState('');
@@ -264,13 +266,11 @@ export default function ForgotPasswordScreen() {
 
                         {step === 2 && (
                             <>
-                                <Text style={styles.label}>
-                                    Код подтверждения
-                                </Text>
+                                <Text style={styles.label}>{ui.t("Код подтверждения")}</Text>
 
                                 <TextInput
                                     style={[styles.input, styles.codeInput]}
-                                    accessibilityLabel="Код подтверждения"
+                                    accessibilityLabel={ui.t("Код подтверждения")}
                                     placeholder="000000"
                                     placeholderTextColor={palette.muted}
                                     keyboardType="number-pad"
@@ -309,14 +309,12 @@ export default function ForgotPasswordScreen() {
 
                         {step === 3 && (
                             <>
-                                <Text style={styles.label}>
-                                    Новый пароль
-                                </Text>
+                                <Text style={styles.label}>{ui.t("Новый пароль")}</Text>
 
                                 <PasswordField
                                     style={styles.input}
-                                    accessibilityLabel="Новый пароль"
-                                    placeholder="Минимум 8 символов"
+                                    accessibilityLabel={ui.t("Новый пароль")}
+                                    placeholder={ui.t("Минимум 8 символов")}
                                     placeholderTextColor={palette.muted}
                                     visibility={{ visible: showPassword, toggle: () => setShowPassword((value) => !value) }}
                                     autoCapitalize="none"

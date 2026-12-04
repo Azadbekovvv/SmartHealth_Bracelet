@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Heart, Droplets, Battery } from 'lucide-react'
+import { Heart, Battery } from 'lucide-react'
 import {
     ResponsiveContainer,
     LineChart,
@@ -172,13 +172,6 @@ export default function MeasurementsPanel({ braceletId, token }: Props) {
                         </div>
 
                         <div className="metric-card">
-                            <Droplets size={22} />
-                            <span>SpO₂</span>
-                            <strong>{measurement.spo2 ?? '—'}</strong>
-                            <small>%</small>
-                        </div>
-
-                        <div className="metric-card">
                             <Battery size={22} />
                             <span>Заряд батареи</span>
                             <strong>{measurement.battery_level ?? '—'}</strong>
@@ -262,7 +255,6 @@ export default function MeasurementsPanel({ braceletId, token }: Props) {
                                     <tr>
                                         <th scope="col">Время измерения</th>
                                         <th scope="col">Пульс, уд/мин</th>
-                                        <th scope="col">SpO₂, %</th>
                                         <th scope="col">Батарея, %</th>
                                     </tr>
                                 </thead>
@@ -274,7 +266,6 @@ export default function MeasurementsPanel({ braceletId, token }: Props) {
                                                 {new Date(item.measured_at).toLocaleString('ru-RU')}
                                             </td>
                                             <td>{item.heart_rate ?? '—'}</td>
-                                            <td>{item.spo2 ?? '—'}</td>
                                             <td>{item.battery_level ?? '—'}</td>
                                         </tr>
                                     ))}

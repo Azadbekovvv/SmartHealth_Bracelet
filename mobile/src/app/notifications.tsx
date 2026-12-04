@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from '../interface-language';
 import { ScreenBackdrop } from '../components/screen-backdrop';
 import { palette, cardGradient, primaryGradient } from '../smarthealth-theme';
 import { router } from 'expo-router';
@@ -66,6 +67,7 @@ function formatDate(value: string): string {
 }
 
 export default function NotificationsScreen() {
+    const ui = useInterfaceLanguage();
     const [items, setItems] = useState<NotificationItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
@@ -116,7 +118,7 @@ export default function NotificationsScreen() {
 
             try {
                 const response = await fetch(
-                    `${API_URL}/notifications?limit=${PAGE_SIZE}&offset=${offset}`,
+                    `${API_URL}/notifications?exclude_spo2=true&limit=${PAGE_SIZE}&offset=${offset}`,
                     {
                         headers: {
                             Authorization: `Bearer ${token}`,
@@ -309,12 +311,12 @@ export default function NotificationsScreen() {
                         disabled={busy || readingIds.length > 0}
                         onPress={() => void loadNotifications(false)}
                     >
-                        <Text style={styles.link}>Обновить</Text>
+                        <Text style={styles.link}>{ui.t("Обновить")}</Text>
                     </Pressable>
                 </View>
 
                 <ScrollView contentContainerStyle={styles.content}>
-                    <Text style={styles.title}>Уведомления</Text>
+                    <Text style={styles.title}>{ui.notifications}</Text>
 
                     <Text style={styles.description}>
                         Предупреждения твоего аккаунта.
@@ -335,15 +337,11 @@ export default function NotificationsScreen() {
                     {loading ? (
                         <View style={styles.card}>
                             <ActivityIndicator color={palette.accent} />
-                            <Text style={styles.description}>
-                                Загружаем уведомления…
-                            </Text>
+                            <Text style={styles.description}>{ui.t("Загружаем уведомления…")}</Text>
                         </View>
                     ) : items.length === 0 && !error ? (
                         <View style={styles.card}>
-                            <Text style={styles.cardTitle}>
-                                Уведомлений пока нет
-                            </Text>
+                            <Text style={styles.cardTitle}>{ui.t("Уведомлений пока нет")}</Text>
                             <Text style={styles.description}>
                                 Здесь появятся сообщения, когда сработают
                                 настроенные правила уведомлений.
@@ -405,9 +403,7 @@ export default function NotificationsScreen() {
                                             {reading ? (
                                                 <ActivityIndicator color="#FFFFFF" />
                                             ) : (
-                                                <Text style={styles.buttonText}>
-                                                    Отметить прочитанным
-                                                </Text>
+                                                <Text style={styles.buttonText}>{ui.t("Отметить прочитанным")}</Text>
                                             )}
                                         </Pressable>
                                     ) : null}
@@ -426,9 +422,7 @@ export default function NotificationsScreen() {
                             {loadingMore ? (
                                 <ActivityIndicator color="#FFFFFF" />
                             ) : (
-                                <Text style={styles.buttonText}>
-                                    Загрузить ещё
-                                </Text>
+                                <Text style={styles.buttonText}>{ui.t("Загрузить ещё")}</Text>
                             )}
                         </Pressable>
                     ) : null}

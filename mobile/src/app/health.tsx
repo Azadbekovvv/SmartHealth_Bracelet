@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { HealthTrend, healthMetrics } from '../components/health-trend';
-import type { HealthMetric, HealthPeriod, HealthSummary } from '../components/health-trend';
+import type { HealthPeriod, HealthSummary } from '../components/health-trend';
 import { mainScreenStyles } from '../components/main-screen-styles';
 import { WellnessButton, wellnessStyles as styles } from '../components/wellness-ui';
 import { homeHref } from '../main-navigation';
@@ -14,7 +14,7 @@ const periods = [['day', 'День'], ['week', 'Неделя'], ['month', 'Ме�
 
 export default function HealthScreen() {
   const params = useLocalSearchParams<{ id: string; metric?: string }>();
-  const [metric, setMetric] = useState<HealthMetric>(params.metric === 'spo2' ? 'spo2' : 'heart_rate');
+  const metric = 'heart_rate';
   const [period, setPeriod] = useState<HealthPeriod>('day');
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<HealthSummary>();
@@ -35,10 +35,6 @@ export default function HealthScreen() {
     <ScrollView style={mainScreenStyles.column} contentContainerStyle={styles.shell}>
       <WellnessButton quiet title="Назад" onPress={() => router.canGoBack() ? router.back() : router.replace(homeHref)} />
       <Text accessibilityRole="header" style={styles.heading}>История здоровья</Text>
-      <View style={styles.row}>
-        {(['heart_rate', 'spo2'] as const).map((id) => <WellnessButton key={id} title={healthMetrics[id].title} quiet={id !== metric}
-          onPress={() => { if (id !== metric) { reset(); setOffset(0); setMetric(id); } }} />)}
-      </View>
       <View style={styles.row}>
         {periods.map(([id, label]) => <WellnessButton key={id} title={label} quiet={id !== period}
           onPress={() => { if (id !== period) { reset(); setOffset(0); setPeriod(id); } }} />)}

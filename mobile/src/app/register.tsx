@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from '../interface-language';
 import { AuthBrand, PasswordField } from '../components/auth-fields';
 import { MotionPressable, Reveal } from '../components/smarthealth-motion';
 import { ScreenBackdrop } from '../components/screen-backdrop';
@@ -19,6 +20,7 @@ import { API_URL } from '../session';
 
 
 export default function RegisterScreen() {
+    const ui = useInterfaceLanguage();
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -141,12 +143,12 @@ export default function RegisterScreen() {
                             </>
                         ) : (
                             <>
-                                <Text style={styles.title}>Создать аккаунт</Text>
+                                <Text style={styles.title}>{ui.signUp}</Text>
                                 <Text style={styles.description}>
                                     Начни заботиться о своих привычках вместе со SmartHealth.
                                 </Text>
 
-                                <Text style={styles.label}>Имя</Text>
+                                <Text style={styles.label}>{ui.name}</Text>
                                 <TextInput
                                     accessibilityLabel="Имя"
                                     style={styles.input}
@@ -175,11 +177,11 @@ export default function RegisterScreen() {
                                     editable={!loading && !confirmationRequested}
                                 />
 
-                                <Text style={styles.label}>Пароль</Text>
+                                <Text style={styles.label}>{ui.password}</Text>
                                 <PasswordField
                                     accessibilityLabel="Пароль"
                                     style={styles.input}
-                                    placeholder="Минимум 8 символов"
+                                    placeholder={ui.t("Минимум 8 символов")}
                                     placeholderTextColor={palette.muted}
                                     autoCapitalize="none"
                                     autoCorrect={false}
@@ -190,11 +192,11 @@ export default function RegisterScreen() {
                                     editable={!loading}
                                 />
 
-                                <Text style={styles.label}>Повтори пароль</Text>
+                                <Text style={styles.label}>{ui.confirmPassword}</Text>
                                 <PasswordField
                                     accessibilityLabel="Подтверждение пароля"
                                     style={styles.input}
-                                    placeholder="Введи пароль ещё раз"
+                                    placeholder={ui.t("Введи пароль ещё раз")}
                                     placeholderTextColor={palette.muted}
                                     autoCapitalize="none"
                                     autoCorrect={false}
@@ -215,12 +217,12 @@ export default function RegisterScreen() {
 
                                 {confirmationRequested && <>
                                     <Text style={styles.description}>Если регистрация доступна, придёт шестизначный код. Он действует 10 минут.</Text>
-                                    <TextInput accessibilityLabel="Код из письма" value={code} onChangeText={setCode}
+                                    <TextInput accessibilityLabel={ui.t("Код из письма")} value={code} onChangeText={setCode}
                                         keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode"
-                                        maxLength={6} editable={!loading} placeholder="Шестизначный код" style={styles.input} />
+                                        maxLength={6} editable={!loading} placeholder={ui.t("Шестизначный код")} style={styles.input} />
                                     <Pressable accessibilityRole="button" disabled={loading} onPress={() => {
                                         setCode(''); setConfirmationRequested(false); setError('');
-                                    }}><Text style={styles.link}>Запросить новый код</Text></Pressable>
+                                    }}><Text style={styles.link}>{ui.t("Запросить новый код")}</Text></Pressable>
                                 </>}
 
                                 <MotionPressable
@@ -239,9 +241,7 @@ export default function RegisterScreen() {
                                     )}
                                 </MotionPressable>
 
-                                <Link href="/login" style={styles.link}>
-                                    Уже есть аккаунт? Войти
-                                </Link>
+                                <Link href="/login" style={styles.link}>{ui.t("Уже есть аккаунт? Войти")}</Link>
                             </>
                         )}
                     </Reveal>

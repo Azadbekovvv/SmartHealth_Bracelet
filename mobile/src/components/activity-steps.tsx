@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from '../interface-language';
 import { palette } from '../smarthealth-theme';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform, Text, View } from 'react-native';
@@ -20,6 +21,7 @@ function localDay(now: Date) {
 }
 
 export default function ActivitySteps({ userId }: { userId: number }) {
+  const ui = useInterfaceLanguage();
   const [activity, setActivity] = useState<Activity>();
   const [goal, setGoal] = useState('10000');
   const [error, setError] = useState('');
@@ -175,11 +177,11 @@ export default function ActivitySteps({ userId }: { userId: number }) {
 
   return (
     <Reveal style={styles.card}>
-      <Text accessibilityRole="header" style={styles.heading}>Активность</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{ui.activity}</Text>
       <ProgressRing progress={progress}>
         <SymbolView name={{ ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }} size={23} tintColor={palette.text} />
         <Text style={{ fontSize: 30, fontWeight: '800', textAlign: 'center', color: palette.text }}>{shownSteps?.toLocaleString() ?? '—'}</Text>
-        <Text style={styles.note}>{shownSteps !== undefined ? 'шагов сегодня' : 'Нет данных'}</Text>
+        <Text style={styles.note}>{ui.t(shownSteps !== undefined ? 'шагов сегодня' : 'Нет данных')}</Text>
       </ProgressRing>
       <Text style={styles.note}>Цель {activity?.daily_goal ?? 10000} шагов
         {shownSteps !== undefined ? ' · ' + Math.floor(shownSteps / (activity?.daily_goal ?? 10000) * 100) + '%' : ''}
@@ -193,18 +195,18 @@ export default function ActivitySteps({ userId }: { userId: number }) {
           </View>
           <View style={styles.row}>
             {([[1, 'День'], [7, 'Неделя'], [30, 'Месяц']] as const).map(([days, label]) =>
-              <WellnessButton key={days} quiet={period !== days} title={label} onPress={() => setPeriod(days)} />)}
+              <WellnessButton key={days} quiet={period !== days} title={ui.t(label)} onPress={() => setPeriod(days)} />)}
           </View>
-          <Text style={styles.title}>График активности</Text>
+          <Text style={styles.title}>{ui.t("График активности")}</Text>
           {points.some(({ row }) => row) ? <Reveal key={period} style={{ flexDirection: 'row', minHeight: 87, gap: 3, alignItems: 'flex-end' }}>
             {points.map(({ key, row }) => <View key={key} accessibilityLabel={key + ' · ' + (row?.steps ?? 'нет данных')}
               style={{ flex: 1, borderRadius: 4, backgroundColor: row ? palette.emerald : palette.track,
                 backgroundImage: row ? 'linear-gradient(180deg, #34DAAC, #087F70)' : undefined,
                 height: 4 + (row?.steps ?? 0) / maxSteps * 80 }} />)}
-          </Reveal> : <Text style={styles.note}>Шагов за этот период пока нет.</Text>}
-          <Text style={styles.title}>История шагов</Text>
+          </Reveal> : <Text style={styles.note}>{ui.t("Шагов за этот период пока нет.")}</Text>}
+          <Text style={styles.title}>{ui.t("История шагов")}</Text>
           {points.filter(({ row }) => row).reverse().map(({ key, row }) => <Text key={key} style={styles.text}>{key} · {row?.steps.toLocaleString()} шагов</Text>)}
-            <Text style={styles.note}>Календарь за последние 30 дней</Text>
+            <Text style={styles.note}>{ui.t("Календарь за последние 30 дней")}</Text>
             <View style={styles.row}>
               {calendar.map(({ key, row }) => (
                 <Text accessibilityLabel={key + (row ? ' шагов ' + row.steps : ' нет данных')} key={key}
@@ -213,20 +215,20 @@ export default function ActivitySteps({ userId }: { userId: number }) {
               ))}
             </View>
           <Text style={styles.note}>Часовой пояс аккаунта {activity.time_zone}</Text>
-          <WellnessInput value={goal} onChangeText={setGoal} keyboardType="number-pad" maxLength={6} accessibilityLabel="Цель по шагам" />
-          <WellnessButton quiet title="Сохранить цель" onPress={() => void save(activity.time_zone)} />
+          <WellnessInput value={goal} onChangeText={setGoal} keyboardType="number-pad" maxLength={6} accessibilityLabel={ui.t("Цель по шагам")} />
+          <WellnessButton quiet title={ui.t("Сохранить цель")} onPress={() => void save(activity.time_zone)} />
           {zone !== activity.time_zone && <WellnessButton quiet title={'Использовать часовой пояс устройства · ' + zone}
             onPress={() => void save(zone)} />}
         </>
       )}
-      {native && !permission && <WellnessButton quiet title="Подключить шагомер" onPress={() => void authorize()} />}
+      {native && !permission && <WellnessButton quiet title={ui.t("Подключить шагомер")} onPress={() => void authorize()} />}
       {Platform.OS === 'android' && <Text style={styles.note}>Android считает шаги, пока приложение открыто. Подсчёт за весь день может быть неполным.</Text>}
       {!native && <>
         <Text style={styles.note}>На этой платформе шагомер недоступен. Здесь видны данные с синхронизированного устройства.</Text>
         <WellnessButton quiet title={demo ? 'Скрыть пример' : 'Показать пример'} onPress={() => setDemo(!demo)} />
         {demo && <Text style={styles.note}>Пример · 4 200 шагов. В историю не сохраняется.</Text>}
       </>}
-      {loading && <Text style={styles.note}>Загрузка…</Text>}
+      {loading && <Text style={styles.note}>{ui.t("Загрузка…")}</Text>}
       {(error || sensorError) && <Text accessibilityRole="alert" style={styles.error}>{error || sensorError}</Text>}
     </Reveal>
   );
