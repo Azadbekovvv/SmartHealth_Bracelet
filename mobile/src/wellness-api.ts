@@ -1,3 +1,4 @@
+import { interfaceLanguage } from './interface-language';
 import { router } from 'expo-router';
 import { API_URL, clearToken, getToken } from './session';
 
@@ -41,6 +42,6 @@ export async function wellnessApi<T>(path: string, method = 'GET', data?: object
 }
 
 export function messageOf(error: unknown) {
-  if (error instanceof WellnessError) return error.message;
-  return 'Не удалось выполнить запрос. Проверь соединение.';
+  if (error instanceof WellnessError) return interfaceLanguage.text().t(error.message);
+  return interfaceLanguage.text().network;
 }

@@ -31,22 +31,18 @@ def test_engine():
 
 @pytest.fixture
 def db_session(test_engine):
-    connection = test_engine.connect()
-    transaction = connection.begin()
-
-    TestingSessionLocal = sessionmaker(
-        bind=connection,
-        autoflush=False,
-        expire_on_commit=False,
-    )
-
-    session = TestingSessionLocal()
-
-    yield session
-
-    session.close()
-    transaction.rollback()
-    connection.close()
+    with test_engine.connect() as connection:
+        with connection.begin() as transaction:
+            # sqlite3 in Python 3.11 does not start a transaction before its first SAVEPOINT.
+            connection.exec_driver_sql("BEGIN")
+            with sessionmaker(
+                bind=connection,
+                autoflush=False,
+                expire_on_commit=False,
+                join_transaction_mode="create_savepoint",
+            )() as session:
+                yield session
+            transaction.rollback()
 
 
 @pytest.fixture

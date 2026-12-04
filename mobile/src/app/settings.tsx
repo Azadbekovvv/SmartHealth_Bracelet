@@ -1,3 +1,4 @@
+import { interfaceLanguage, useInterfaceLanguage } from '../interface-language';
 import { ScreenBackdrop } from '../components/screen-backdrop';
 import { palette } from '../smarthealth-theme';
 import { router } from 'expo-router';
@@ -26,6 +27,7 @@ const labels = {
 } as const;
 
 export default function SettingsScreen() {
+  const ui = useInterfaceLanguage();
   const [account, setAccount] = useState<Account>();
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -60,24 +62,24 @@ export default function SettingsScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: palette.background }}>
       <ScreenBackdrop bottom />
       <ScrollView contentContainerStyle={styles.shell} keyboardShouldPersistTaps="handled">
-        <WellnessButton quiet title="Назад" onPress={() => router.back()} />
-        <Text style={styles.heading}>Настройки</Text>
-        {!account && !error && <Text style={styles.note}>Загрузка…</Text>}
+        <WellnessButton quiet title={ui.t("Назад")} onPress={() => router.back()} />
+        <Text style={styles.heading}>{ui.settings}</Text>
+        {!account && !error && <Text style={styles.note}>{ui.t("Загрузка…")}</Text>}
         {account && <>
           <View style={styles.card}>
             <Text style={styles.title}>Профиль</Text>
             <WellnessInput accessibilityLabel="Имя" value={account.name} onChangeText={(name) => setAccount({ ...account, name })} maxLength={100} />
-            <Text style={styles.note}>Язык ответов ассистента</Text>
+            <Text style={styles.note}>{ui.t('Язык интерфейса и ответов AI')}</Text>
             <View style={styles.row}>
               {([['ru', 'Русский'], ['kk', 'Қазақша'], ['en', 'English']] as const).map(([language, label]) => (
                 <WellnessButton key={language} quiet={language !== account.preferences.language} title={label}
                   onPress={() => setAccount({ ...account, preferences: { ...account.preferences, language } })} />
               ))}
             </View>
-            <Text style={styles.note}>Тема оформления</Text>
+            <Text style={styles.note}>{ui.t("Тема оформления")}</Text>
             <View style={styles.row}>
               {([['light', 'Тёмная'], ['contrast', 'Повышенный контраст']] as const).map(([theme, label]) => (
-                <WellnessButton key={theme} quiet={theme !== (account.preferences.theme ?? 'light')} title={label}
+                <WellnessButton key={theme} quiet={theme !== (account.preferences.theme ?? 'light')} title={ui.t(label)}
                   onPress={() => setAccount({ ...account, preferences: { ...account.preferences, theme } })} />
               ))}
             </View>
@@ -92,9 +94,9 @@ export default function SettingsScreen() {
                 </View>
               );
             })}
-            <WellnessButton title="Сохранить настройки" disabled={busy} onPress={() => void action(async () => {
+            <WellnessButton title={ui.save} disabled={busy} onPress={() => void action(async () => {
               const saved = await wellnessApi<Account>('/settings', 'PUT', { name: account.name, preferences: account.preferences });
-              setAccount(saved); setAppearance(saved.preferences.theme);
+              setAccount(saved); setAppearance(saved.preferences.theme); interfaceLanguage.set(saved.preferences.language);
               setStatus('Настройки сохранены.');
             })} />
             {Platform.OS !== 'web' && <WellnessButton quiet title="Разрешить push на этом устройстве" disabled={busy}
@@ -105,7 +107,7 @@ export default function SettingsScreen() {
             <Text style={styles.note}>{account.google_linked ? 'Аккаунт Google привязан.' : 'Аккаунт Google ещё не привязан.'}</Text>
             {account.has_password && (
               <>
-                <WellnessInput accessibilityLabel="Текущий пароль" placeholder="Текущий пароль" value={password}
+                <WellnessInput accessibilityLabel={ui.t("Текущий пароль")} placeholder={ui.t("Текущий пароль")} value={password}
                   onChangeText={setPassword} secureTextEntry autoComplete="current-password" maxLength={128} />
                 {supportsGoogle && !account.google_linked && <WellnessButton quiet title="Привязать Google" disabled={!password || busy}
                   onPress={() => setLinking(!linking)} />}
@@ -113,9 +115,9 @@ export default function SettingsScreen() {
                   setLinking(false); setPassword(''); setAccount({ ...account, google_linked: true });
                   setStatus('Google привязан.');
                 }} />}
-                <WellnessInput accessibilityLabel="Новый пароль" placeholder="Новый пароль" value={newPassword}
+                <WellnessInput accessibilityLabel={ui.t("Новый пароль")} placeholder={ui.t("Новый пароль")} value={newPassword}
                   onChangeText={setNewPassword} secureTextEntry autoComplete="new-password" maxLength={128} />
-                <WellnessButton quiet title="Сменить пароль" disabled={busy || !password || newPassword.length < 8} onPress={() => void action(async () => {
+                <WellnessButton quiet title={ui.t("Сменить пароль")} disabled={busy || !password || newPassword.length < 8} onPress={() => void action(async () => {
                   await wellnessApi('/settings/password', 'POST', { current_password: password, new_password: newPassword });
                   clearToken();
                   router.replace('/login');
@@ -133,11 +135,11 @@ export default function SettingsScreen() {
                 setStatus('Биометрия выключена.');
               })} />
             </>}
-            <WellnessButton quiet title="Выйти" disabled={busy} onPress={() => void action(exit)} />
+            <WellnessButton quiet title={ui.t("Выйти")} disabled={busy} onPress={() => void action(exit)} />
           </View>
         </>}
         {status && <Text style={styles.note}>{status}</Text>}
-        {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        {error && <Text accessibilityRole="alert" style={styles.error}>{ui.t(error)}</Text>}
       </ScrollView>
     </SafeAreaView>
   );

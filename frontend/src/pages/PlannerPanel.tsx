@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from '../interface-language'
 import { useEffect, useRef, useState } from 'react'
 import { BookOpen, ChartBar, ChartPie, Check, Leaf, ListChecks, Timer } from 'lucide-react'
 import { categories, priorities, changeDay, dailyTotals, displayDay, durationText, makeTimer, secondsLeft } from '../../../shared/planner'
@@ -10,6 +11,7 @@ const icons = [ListChecks, Leaf, Timer, BookOpen, ChartBar, ChartPie] as const
 type Panel = typeof panels[number]
 
 export default function PlannerPanel({ api }: { api: Api }) {
+  const ui = useInterfaceLanguage()
   const [selected, setSelected] = useState('')
   const [value, setValue] = useState<Day>()
   const [panel, setPanel] = useState<Panel>('Задачи')
@@ -83,13 +85,13 @@ export default function PlannerPanel({ api }: { api: Api }) {
     setNow(instant); setTimer({ ...next, ends: instant + next.remaining * 1000 })
   }
   return <>
-    <h1>Мой день</h1>
+    <h1>{ui.planner}</h1>
     <section className="wellness-card sh-mint">
       <h2>{shownDate ? displayDay(shownDate) : 'Загружаем дату…'}</h2>
       <div className="wellness-tabs">
-        <button className="secondary-button" type="button" disabled={!day || busy} onClick={() => day && openDate(changeDay(day.day, -1))}>← Предыдущий</button>
-        <button className="secondary-button" type="button" disabled={!day || busy} onClick={() => day && openDate(changeDay(day.day, 1))}>Следующий →</button>
-        {value && <button type="button" className="secondary-button" disabled={busy} onClick={() => openDate(value.today)}>Сегодня</button>}
+        <button className="secondary-button" type="button" disabled={!day || busy} onClick={() => day && openDate(changeDay(day.day, -1))}>{ui.t("← Предыдущий")}</button>
+        <button className="secondary-button" type="button" disabled={!day || busy} onClick={() => day && openDate(changeDay(day.day, 1))}>{ui.t("Следующий →")}</button>
+        {value && <button type="button" className="secondary-button" disabled={busy} onClick={() => openDate(value.today)}>{ui.t("Сегодня")}</button>}
       </div>
       <label>Задачи выполнены · {completed} из {tasks.length}
         <progress value={completed} max={Math.max(1, tasks.length)} />
@@ -99,15 +101,15 @@ export default function PlannerPanel({ api }: { api: Api }) {
       {panels.map((label, index) => {
         const Icon = icons[index]
         return <button type="button" key={label} className="secondary-button" disabled={busy} aria-pressed={panel === label}
-          onClick={() => { reset(); setPanel(label) }}><Icon size={19} aria-hidden="true" />{label}</button>
+          onClick={() => { reset(); setPanel(label) }}><Icon size={19} aria-hidden="true" />{ui.t(label)}</button>
       })}
     </nav>
-    {error && <p className="error-message" role="alert">{error} <button className="secondary-button" type="button" onClick={() => void action(async () => {})}>Обновить данные</button></p>}
-    {!day && !error && <p role="status">Загружаем день…</p>}
+    {error && <p className="error-message" role="alert">{error} <button className="secondary-button" type="button" onClick={() => void action(async () => {})}>{ui.t("Обновить данные")}</button></p>}
+    {!day && !error && <p role="status">{ui.t("Загружаем день…")}</p>}
     {day && <section className="wellness-card" key={panel}>
-      <h2>{panel}</h2>
+      <h2>{ui.t(panel)}</h2>
       {panel === 'Задачи' && <>
-        {!tasks.length && <p>На этот день задач пока нет.</p>}
+        {!tasks.length && <p>{ui.t("На этот день задач пока нет.")}</p>}
         {tasks.map((task) => {
           const data = task.data
           if (data.kind !== 'task') return null
@@ -117,19 +119,19 @@ export default function PlannerPanel({ api }: { api: Api }) {
               <Check className="sh-task-tick" size={16} aria-hidden="true" /><span className="sh-task-title">{data.title}</span></label>
             <p>{priorities[data.priority]} приоритет · {categories[data.category]}</p>
             <div className="wellness-tabs">
-              <button type="button" className="secondary-button" disabled={busy} onClick={() => edit(task)}>Редактировать</button>
+              <button type="button" className="secondary-button" disabled={busy} onClick={() => edit(task)}>{ui.t("Редактировать")}</button>
               <button type="button" className="secondary-button" disabled={busy} onClick={() => {
                 if (confirm !== task.id) { setConfirm(task.id); return }
                 void action(async () => { await api('/planner/entries/' + task.id + '?version=' + task.version, 'DELETE'); reset() })
               }}>{confirm === task.id ? 'Подтвердить удаление' : 'Удалить'}</button>
-              {confirm === task.id && <button type="button" className="secondary-button" onClick={() => setConfirm(undefined)}>Отмена</button>}
+              {confirm === task.id && <button type="button" className="secondary-button" onClick={() => setConfirm(undefined)}>{ui.t("Отмена")}</button>}
             </div>
           </article>
         })}
         <form onSubmit={(event) => { event.preventDefault(); void action(async () => {
           await save({ kind: 'task', title, priority, category, completed: entry?.data.kind === 'task' && entry.data.completed }, entry); reset()
         }) }}>
-          <label>Название задачи<input required value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} /></label>
+          <label>{ui.t("Название задачи")}<input required value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} /></label>
           <div className="sh-fields">
             <label>Приоритет<select value={priority} onChange={(event) => setPriority(event.target.value as Priority)}>
               {Object.entries(priorities).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
@@ -147,19 +149,19 @@ export default function PlannerPanel({ api }: { api: Api }) {
           <p>Календарь · {habit.calendar.map((date) => date.slice(5)).join(', ') || 'Отметок пока нет'}</p>
         </article>)}
         <form onSubmit={(event) => { event.preventDefault(); void action(async () => { await save({ kind: 'habit', title, category: 'health' }); setTitle('') }) }}>
-          <label>Название привычки<input required value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} /></label>
-          <button className="primary-button" disabled={busy || !title.trim()}>Добавить привычку</button>
+          <label>{ui.t("Название привычки")}<input required value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} /></label>
+          <button className="primary-button" disabled={busy || !title.trim()}>{ui.t("Добавить привычку")}</button>
         </form>
       </>}
       {panel === 'Focus Timer' && <>
-        <ProgressRing progress={100 * left / timer.duration} label={timer.phase === 'work' ? 'Фокус' : 'Перерыв'}>
+        <ProgressRing progress={100 * left / timer.duration} label={ui.t(timer.phase === 'work' ? 'Фокус' : 'Перерыв')}>
           <Timer size={22} aria-hidden="true" />
           <strong>{durationText(left)}</strong>
-          <span>{timer.phase === 'work' ? 'Фокус' : 'Перерыв'}</span>
+          <span>{ui.t(timer.phase === 'work' ? 'Фокус' : 'Перерыв')}</span>
         </ProgressRing>
         <div className="sh-fields">
-          <label>Минуты фокуса<input type="number" min={1} max={120} value={work} onChange={(event) => setWork(Number(event.target.value))} /></label>
-          <label>Минуты перерыва<input type="number" min={1} max={120} value={rest} onChange={(event) => setRest(Number(event.target.value))} /></label>
+          <label>{ui.t("Минуты фокуса")}<input type="number" min={1} max={120} value={work} onChange={(event) => setWork(Number(event.target.value))} /></label>
+          <label>{ui.t("Минуты перерыва")}<input type="number" min={1} max={120} value={rest} onChange={(event) => setRest(Number(event.target.value))} /></label>
         </div>
         <div className="wellness-tabs">
           <button type="button" className="primary-button" disabled={busy || !left} onClick={switchTimer}>{timer.ends !== null ? 'Пауза' : left < timer.duration ? 'Продолжить' : 'Старт'}</button>
@@ -173,7 +175,7 @@ export default function PlannerPanel({ api }: { api: Api }) {
             })
           }}>{timer.phase === 'work' ? 'Завершить фокус' : 'Завершить перерыв'}</button>
         </div>
-        <h3>История фокус-сессий</h3>
+        <h3>{ui.t("История фокус-сессий")}</h3>
         {day.entries.map(({ id, data }) => data.kind === 'focus' && <p key={id}>{durationText(data.seconds)}</p>)}
       </>}
       {panel === 'Дневник' && <>
@@ -182,7 +184,7 @@ export default function PlannerPanel({ api }: { api: Api }) {
           <p>{current.data.text}</p><button type="button" className="secondary-button" disabled={busy} onClick={() => edit(current)}>Редактировать запись</button>
         </article>)}
         <form onSubmit={(event) => { event.preventDefault(); void action(async () => { await save({ kind: 'journal', text }, entry); reset() }) }}>
-          <label>Запись дневника<textarea required value={text} onChange={(event) => setText(event.target.value)} maxLength={12000} /></label>
+          <label>{ui.t("Запись дневника")}<textarea required value={text} onChange={(event) => setText(event.target.value)} maxLength={12000} /></label>
           <button className="primary-button" disabled={busy || !text.trim()}>{entry ? 'Сохранить запись' : 'Добавить запись'}</button>
         </form>
       </>}
@@ -194,7 +196,7 @@ export default function PlannerPanel({ api }: { api: Api }) {
             {[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating} / 5</option>)}
           </select></label>
           <label>Личная заметка<textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={4000} /></label>
-          <button className="primary-button" disabled={busy}>Сохранить итог</button>
+          <button className="primary-button" disabled={busy}>{ui.t("Сохранить итог")}</button>
         </form>
       </>}
       {panel === 'Обзоры' && <>
@@ -209,10 +211,12 @@ export default function PlannerPanel({ api }: { api: Api }) {
           {overview.days.map((row) => <p key={row.day}>{displayDay(row.day)} · задачи {row.done}/{row.tasks} · привычки {row.habits} · {Math.floor(row.focus_seconds / 60)} мин.</p>)}
         </>}
         {period === 'week' && <>
-          <label className="sh-check"><input type="checkbox" checked={consent} onChange={(event) => { setConsent(event.target.checked); setReview('') }} />
-            Разрешить локальной модели обработать итоги недели</label>
-          {consent && <button type="button" className="secondary-button" disabled={busy} onClick={() =>
-            void action(async () => setReview((await api<{ text: string }>('/planner/weekly-review', 'POST', { consent: true, end: day.day })).text), false)}>Сформировать AI-обзор</button>}
+          <label className="sh-check"><input type="checkbox" checked={consent} onChange={(event) => { setConsent(event.target.checked); setReview('') }} />{ui.t("Разрешить локальной модели обработать статистику и фрагменты дневника")}</label>
+          {consent && (['daily', 'weekly'] as const).map((period) => <button key={period} type="button" className="secondary-button" disabled={busy} onClick={() =>
+            void action(async () => {
+              setReview('')
+              setReview((await api<{ text: string }>('/planner/' + period + '-review', 'POST', { consent: true, include_journal: true, end: day.day })).text)
+            }, false)}>{ui.t(period === 'daily' ? 'AI-обзор дня' : 'AI-обзор недели')}</button>)}
           {review && <p role="status">{review}</p>}
         </>}
       </>}

@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from '../../interface-language';
 import { ScreenBackdrop } from '../../components/screen-backdrop';
 import { palette, primaryGradient } from '../../smarthealth-theme';
 import { useFocusEffect } from 'expo-router';
@@ -25,6 +26,7 @@ const sectionIcons: Record<Section, SymbolViewProps['name']> = {
 };
 
 export default function MyDayScreen() {
+    const ui = useInterfaceLanguage();
   const [day, setDay] = useState<Day>();
   const [selected, setSelected] = useState<string>();
   const [section, setSection] = useState<Section>('Задачи');
@@ -103,20 +105,31 @@ export default function MyDayScreen() {
       setTimer(makeTimer(timer.phase !== 'work', minutes));
     });
   }
+
+  function generateReview(period: 'daily' | 'weekly', date: string) {
+    void run(async () => {
+      setReview('');
+      const result = await wellnessApi<{ text: string }>(
+        '/planner/' + period + '-review', 'POST',
+        { consent: true, include_journal: true, end: date }, new AbortController().signal,
+      );
+      setReview(result.text);
+    }, false);
+  }
   return <SafeAreaView style={mainScreenStyles.safeArea} edges={['top', 'left', 'right']}>
     <ScreenBackdrop bottom />
     <KeyboardAvoidingView style={mainScreenStyles.column} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.shell} keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={styles.heading}>Мой день</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{ui.planner}</Text>
         <Reveal style={[styles.card, dayStyles.overview]}>
           <View style={styles.row}>
             <SymbolView name={{ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }} tintColor={palette.accent} size={20} />
             <Text style={styles.title}>{shownDate ? displayDay(shownDate) : 'Загружаем дату…'}</Text>
           </View>
           <View style={styles.row}>
-            <WellnessButton quiet title="← Предыдущий день" disabled={!view || busy} onPress={() => view && changeDate(changeDay(view.day, -1))} />
-            <WellnessButton quiet title="Следующий день →" disabled={!view || busy} onPress={() => view && changeDate(changeDay(view.day, 1))} />
-            {day && <WellnessButton quiet title="Сегодня" disabled={busy} onPress={() => changeDate(day.today)} />}
+            <WellnessButton quiet title={ui.t("← Предыдущий день")} disabled={!view || busy} onPress={() => view && changeDate(changeDay(view.day, -1))} />
+            <WellnessButton quiet title={ui.t("Следующий день →")} disabled={!view || busy} onPress={() => view && changeDate(changeDay(view.day, 1))} />
+            {day && <WellnessButton quiet title={ui.t("Сегодня")} disabled={busy} onPress={() => changeDate(day.today)} />}
           </View>
           <Text style={styles.text}>Задачи выполнены · {completed} из {tasks.length}</Text>
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: Math.max(1, tasks.length), now: completed }}
@@ -129,15 +142,15 @@ export default function MyDayScreen() {
           style={[dayStyles.section, section === name && dayStyles.sectionActive]}
           onPress={() => { resetEditor(); setSection(name); }}>
           <SymbolView name={sectionIcons[name]} tintColor={section === name ? palette.text : palette.accent} size={20} />
-          <Text style={dayStyles.sectionLabel}>{name}</Text>
+          <Text style={dayStyles.sectionLabel}>{ui.t(name)}</Text>
         </MotionPressable>)}</View>
-        {!view && !error && <Text style={styles.note}>Загружаем день…</Text>}
-        {!!error && <View style={styles.card}><Text accessibilityRole="alert" style={styles.error}>{error}</Text>
-          <WellnessButton quiet title="Обновить данные" disabled={busy} onPress={() => void run(load, false)} /></View>}
+        {!view && !error && <Text style={styles.note}>{ui.t("Загружаем день…")}</Text>}
+        {!!error && <View style={styles.card}><Text accessibilityRole="alert" style={styles.error}>{ui.t(error)}</Text>
+          <WellnessButton quiet title={ui.t("Обновить данные")} disabled={busy} onPress={() => void run(load, false)} /></View>}
         {view && <Reveal key={section} style={styles.card}>
-          <Text style={styles.title}>{section}</Text>
+          <Text style={styles.title}>{ui.t(section)}</Text>
           {section === 'Задачи' && <>
-            {tasks.length === 0 && <Text style={styles.note}>На этот день задач пока нет.</Text>}
+            {tasks.length === 0 && <Text style={styles.note}>{ui.t("На этот день задач пока нет.")}</Text>}
             {tasks.map((entry) => {
               const task = entry.data;
               if (task.kind !== 'task') return null;
@@ -156,21 +169,21 @@ export default function MyDayScreen() {
                   </View>
                 </MotionPressable>
                 <View style={styles.row}>
-                  <WellnessButton quiet disabled={busy} title="Редактировать" onPress={() => edit(entry)} />
+                  <WellnessButton quiet disabled={busy} title={ui.t("Редактировать")} onPress={() => edit(entry)} />
                   <WellnessButton quiet disabled={busy} title={confirm === entry.id ? 'Подтвердить удаление' : 'Удалить'} onPress={() => {
                     if (confirm !== entry.id) { setConfirm(entry.id); return; }
                     void run(async () => { await wellnessApi('/planner/entries/' + entry.id + '?version=' + entry.version, 'DELETE'); resetEditor(); });
                   }} />
-                  {confirm === entry.id && <WellnessButton quiet title="Отмена" onPress={() => setConfirm(undefined)} />}
+                  {confirm === entry.id && <WellnessButton quiet title={ui.t("Отмена")} onPress={() => setConfirm(undefined)} />}
                 </View>
               </View>;
             })}
-            <WellnessInput accessibilityLabel="Название задачи" placeholder="Название задачи" maxLength={120} value={title} onChangeText={setTitle} />
+            <WellnessInput accessibilityLabel={ui.t("Название задачи")} placeholder={ui.t("Название задачи")} maxLength={120} value={title} onChangeText={setTitle} />
             <View style={styles.row}>{(Object.keys(priorities) as Priority[]).map((key) => <WellnessButton key={key}
               title={priorities[key]} quiet={key !== priority} onPress={() => setPriority(key)} />)}</View>
             <View style={styles.row}>{(Object.keys(categories) as Category[]).map((key) => <WellnessButton key={key}
               title={categories[key]} quiet={key !== category} onPress={() => setCategory(key)} />)}</View>
-            <WellnessButton disabled={busy || !title.trim()} title={editing ? 'Сохранить задачу' : 'Добавить задачу'} onPress={() => void run(async () => {
+            <WellnessButton disabled={busy || !title.trim()} title={ui.t(editing ? 'Сохранить задачу' : 'Добавить задачу')} onPress={() => void run(async () => {
               await save({ kind: 'task', title, priority, category, completed: editing?.data.kind === 'task' && editing.data.completed }, editing);
               resetEditor();
             })} />
@@ -183,8 +196,8 @@ export default function MyDayScreen() {
               <WellnessButton quiet title={habit.completed ? 'Снять отметку' : 'Отметить привычку'} disabled={busy || view.day > view.today}
                 onPress={() => void run(() => wellnessApi('/planner/habits/' + habit.id + '/days/' + view.day, 'PUT', { completed: !habit.completed }))} />
             </View>)}
-            <WellnessInput accessibilityLabel="Название привычки" placeholder="Название привычки" value={title} maxLength={120} onChangeText={setTitle} />
-            <WellnessButton title="Добавить привычку" disabled={busy || !title.trim()} onPress={() => void run(async () => {
+            <WellnessInput accessibilityLabel={ui.t("Название привычки")} placeholder={ui.t("Название привычки")} value={title} maxLength={120} onChangeText={setTitle} />
+            <WellnessButton title={ui.t("Добавить привычку")} disabled={busy || !title.trim()} onPress={() => void run(async () => {
               await save({ kind: 'habit', title, category: 'health' }); setTitle('');
             })} />
           </>}
@@ -192,12 +205,12 @@ export default function MyDayScreen() {
             <ProgressRing progress={left / timer.duration} color="#55DCC2">
               <SymbolView name={sectionIcons['Focus Timer']} tintColor={palette.accent} size={24} />
               <Text style={dayStyles.timer}>{durationText(left)}</Text>
-              <Text style={styles.note}>{timer.phase === 'work' ? 'Фокус' : 'Перерыв'}</Text>
+              <Text style={styles.note}>{ui.t(timer.phase === 'work' ? 'Фокус' : 'Перерыв')}</Text>
             </ProgressRing>
             <Text style={styles.note}>Фокус и перерыв в минутах</Text>
             <View style={styles.row}>
-              <WellnessInput accessibilityLabel="Минуты фокуса" value={work} onChangeText={setWork} keyboardType="number-pad" maxLength={3} />
-              <WellnessInput accessibilityLabel="Минуты перерыва" value={rest} onChangeText={setRest} keyboardType="number-pad" maxLength={3} />
+              <WellnessInput accessibilityLabel={ui.t("Минуты фокуса")} value={work} onChangeText={setWork} keyboardType="number-pad" maxLength={3} />
+              <WellnessInput accessibilityLabel={ui.t("Минуты перерыва")} value={rest} onChangeText={setRest} keyboardType="number-pad" maxLength={3} />
               <WellnessButton title={timer.ends !== null && left > 0 ? 'Пауза' : left < timer.duration ? 'Продолжить' : 'Старт'}
                 disabled={busy || left === 0} onPress={() => {
                   const instant = Date.now();
@@ -220,7 +233,7 @@ export default function MyDayScreen() {
               <Text style={styles.text}>{entry.data.text}</Text>
               <WellnessButton quiet title="Редактировать запись" disabled={busy} onPress={() => edit(entry)} />
             </View>)}
-            <WellnessInput accessibilityLabel="Запись дневника" placeholder="Мои мысли…" multiline value={text} onChangeText={setText} maxLength={12000} />
+            <WellnessInput accessibilityLabel={ui.t("Запись дневника")} placeholder={ui.t("Мои мысли…")} multiline value={text} onChangeText={setText} maxLength={12000} />
             <WellnessButton title={editing ? 'Сохранить запись' : 'Добавить запись'} disabled={busy || !text.trim()}
               onPress={() => void run(async () => { await save({ kind: 'journal', text }, editing); resetEditor(); })} />
           </>}
@@ -231,11 +244,11 @@ export default function MyDayScreen() {
             <View style={styles.row}>{[1, 2, 3, 4, 5].map((value) => <WellnessButton key={value} quiet={value !== score}
               title={String(value)} onPress={() => setScore(value)} />)}</View>
             <WellnessInput accessibilityLabel="Личная заметка" placeholder="Личная заметка" multiline value={text} onChangeText={setText} maxLength={4000} />
-            <WellnessButton title="Сохранить итог" disabled={busy} onPress={() => void run(async () => { await save({ kind: 'reflection', score, text }); setText(''); })} />
+            <WellnessButton title={ui.t("Сохранить итог")} disabled={busy} onPress={() => void run(async () => { await save({ kind: 'reflection', score, text }); setText(''); })} />
           </>}
           {section === 'Обзоры' && <>
-            <View style={styles.row}><WellnessButton title="Неделя" quiet={period !== 'week'} onPress={() => { setOverview(undefined); setPeriod('week'); }} />
-              <WellnessButton title="Месяц" quiet={period !== 'month'} onPress={() => { setOverview(undefined); setPeriod('month'); }} /></View>
+            <View style={styles.row}><WellnessButton title={ui.t("Неделя")} quiet={period !== 'week'} onPress={() => { setOverview(undefined); setPeriod('week'); }} />
+              <WellnessButton title={ui.t("Месяц")} quiet={period !== 'month'} onPress={() => { setOverview(undefined); setPeriod('month'); }} /></View>
             {overview && <>
               <Text style={styles.title}>Life Balance · выполненные задачи</Text>
               {(Object.keys(categories) as Category[]).map((key) => <Text key={key} style={styles.text}>{categories[key]} · {overview.balance[key]}</Text>)}
@@ -243,11 +256,11 @@ export default function MyDayScreen() {
               {overview.days.map((row) => <Text key={row.day} style={styles.text}>{row.day} · задачи {row.done}/{row.tasks} · привычки {row.habits} · {Math.floor(row.focus_seconds / 60)} мин.</Text>)}
             </>}
             {period === 'week' && <>
-              <WellnessButton quiet title={consent ? 'Отозвать согласие' : 'Разрешить локальный AI-обзор недели'} onPress={() => { setConsent(!consent); setReview(''); }} />
-              {consent && <WellnessButton title="Сформировать AI-обзор" disabled={busy} onPress={() => void run(async () => {
-                const result = await wellnessApi<{ text: string }>('/planner/weekly-review', 'POST', { consent: true, end: view.day });
-                setReview(result.text);
-              }, false)} />}
+              <WellnessButton quiet title={consent ? 'Отозвать согласие' : 'Разрешить локальной модели обработать статистику и фрагменты дневника'} onPress={() => { setConsent(!consent); setReview(''); }} />
+              {consent && <>
+                <WellnessButton title={ui.t("AI-обзор дня")} disabled={busy} onPress={() => generateReview('daily', view.day)} />
+                <WellnessButton title={ui.t("AI-обзор недели")} disabled={busy} onPress={() => generateReview('weekly', view.day)} />
+              </>}
               {!!review && <Text style={styles.text}>{review}</Text>}
             </>}
           </>}

@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from '../interface-language'
 import { useEffect, useState } from 'react'
 import { Bell } from 'lucide-react'
 
@@ -21,6 +22,7 @@ const API_URL = (
 ).replace(/\/$/, '')
 
 export default function NotificationsPanel({ token }: Props) {
+    const ui = useInterfaceLanguage()
     const [notifications, setNotifications] = useState<Notification[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
@@ -35,7 +37,7 @@ export default function NotificationsPanel({ token }: Props) {
             setError('')
 
             try {
-                const response = await fetch(`${API_URL}/notifications`, {
+                const response = await fetch(`${API_URL}/notifications?exclude_spo2=true`, {
                     headers: {
                         Authorization: `Bearer ${token}`,
                     },
@@ -132,7 +134,7 @@ export default function NotificationsPanel({ token }: Props) {
         <section className="notifications-panel">
             <div className="section-heading">
                 <h2>
-                    <Bell size={21} /> Уведомления
+                    <Bell size={21} /> {ui.notifications}
                 </h2>
 
                 <button
@@ -145,7 +147,7 @@ export default function NotificationsPanel({ token }: Props) {
                 </button>
             </div>
 
-            {loading && <p role="status">Загружаем уведомления…</p>}
+            {loading && <p role="status">{ui.t("Загружаем уведомления…")}</p>}
 
             {error && (
                 <div className="error-message" role="alert">
@@ -154,7 +156,7 @@ export default function NotificationsPanel({ token }: Props) {
             )}
 
             {!loading && !error && notifications.length === 0 && (
-                <p>Уведомлений пока нет.</p>
+                <p>{ui.t("Уведомлений пока нет.")}</p>
             )}
 
             {!loading && notifications.length > 0 && (

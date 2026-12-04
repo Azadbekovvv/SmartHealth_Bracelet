@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from './interface-language'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Activity, Check, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from 'lucide-react'
@@ -21,6 +22,7 @@ type User = {
 }
 
 function App() {
+  const ui = useInterfaceLanguage()
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -256,7 +258,7 @@ function App() {
           </p>
 
           <div className="feature-list">
-            <span><Check size={16} aria-hidden="true" />Пульс и SpO₂</span>
+            <span><Check size={16} aria-hidden="true" />Пульс и активность</span>
             <span><Check size={16} aria-hidden="true" />Безопасная зона</span>
             <span><Check size={16} aria-hidden="true" />История и уведомления</span>
           </div>
@@ -282,7 +284,7 @@ function App() {
           ) : (
           <>
           <h2>
-            {isRegister ? 'Создать аккаунт' : 'С возвращением'}
+            {isRegister ? ui.signUp : ui.welcome}
           </h2>
 
           <p className="form-description">
@@ -323,7 +325,7 @@ function App() {
             />
             </div>
 
-            <label htmlFor="password">Пароль</label>
+            <label htmlFor="password">{ui.password}</label>
             <div className="password-field auth-input-icon">
               <LockKeyhole size={17} aria-hidden="true" />
               <input
@@ -346,7 +348,7 @@ function App() {
                 className="password-toggle"
                 type="button"
                 aria-label={
-                  showPassword ? 'Скрыть пароль' : 'Показать пароль'
+                  showPassword ? ui.hidePassword : ui.showPassword
                 }
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((current) => !current)}
@@ -364,7 +366,7 @@ function App() {
                 <input
                   id="confirm-password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Введи пароль ещё раз"
+                  placeholder={ui.t("Введи пароль ещё раз")}
                   autoComplete="new-password"
                   minLength={8}
                   value={confirmPassword}
@@ -379,7 +381,7 @@ function App() {
 
             {isRegister && confirmationRequested && (
               <>
-                <label htmlFor="signup-code">Код из письма</label>
+                <label htmlFor="signup-code">{ui.t("Код из письма")}</label>
                 <input id="signup-code" inputMode="numeric" autoComplete="one-time-code"
                   pattern="[0-9]{6}" maxLength={6} required value={signupCode}
                   onChange={(event) => setSignupCode(event.target.value)} disabled={loading} />
@@ -388,7 +390,7 @@ function App() {
                   setSignupCode('')
                   setSuccess('')
                   setError('')
-                }}>Запросить новый код</button>
+                }}>{ui.t("Запросить новый код")}</button>
               </>
             )}
 
@@ -413,7 +415,7 @@ function App() {
                 ? 'Отправляем…'
                 : isRegister
                   ? confirmationRequested ? 'Подтвердить email' : 'Получить код регистрации'
-                  : 'Войти в аккаунт'}
+                  : ui.signIn}
             </button>
           </form>
 
@@ -421,13 +423,13 @@ function App() {
             <button className="secondary-button" type="button" disabled={loading} onClick={() => {
               setPassword('')
               setRecovering(true)
-            }}>Забыли пароль?</button>
+            }}>{ui.forgot}</button>
           )}
           {GOOGLE_CLIENT_ID && <GoogleButton apiUrl={API_URL} onToken={applySession} />}
 
           <div className="auth-switch">
             <span>
-              {isRegister ? 'Уже есть аккаунт?' : 'Нет аккаунта?'}
+              {ui.t(isRegister ? 'Уже есть аккаунт?' : 'Нет аккаунта?')}
             </span>
 
             <button
@@ -436,7 +438,7 @@ function App() {
               onClick={switchMode}
               disabled={loading}
             >
-              {isRegister ? 'Войти' : 'Зарегистрироваться'}
+              {isRegister ? ui.signIn : ui.t('Зарегистрироваться')}
             </button>
           </div>
 

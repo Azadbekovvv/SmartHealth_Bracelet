@@ -1,9 +1,11 @@
+import { useInterfaceLanguage } from '../interface-language';
 
 import { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 import { SymbolView } from 'expo-symbols';
 import { palette } from '../smarthealth-theme';
+import { locateForAirQuality } from '../../../shared/air-quality-location';
 
 import { messageOf, wellnessApi } from '../wellness-api';
 import { WellnessButton, wellnessStyles as styles } from './wellness-ui';
@@ -27,36 +29,21 @@ const labels: Record<string, string> = {
 };
 
 async function coordinates() {
-  if (Platform.OS !== 'web') {
-    const permission = await Location.requestForegroundPermissionsAsync();
+  if (Platform.OS === 'web') return locateForAirQuality();
+  const permission = await Location.requestForegroundPermissionsAsync();
 
-    if (!permission.granted) {
-      throw new Error('Разреши доступ к геолокации в настройках.');
-    }
-
-    const location = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    });
-
-    return location.coords;
+  if (!permission.granted) {
+    throw new Error('Разреши доступ к геолокации в настройках.');
   }
 
-  if (!navigator.geolocation) {
-    throw new Error('Браузер не поддерживает определение местоположения.');
-  }
-
-  return await new Promise<GeolocationCoordinates>((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => resolve(coords),
-      () => reject(
-        new Error('Не удалось получить местоположение. Проверь разрешение.')
-      ),
-      { maximumAge: 300000, timeout: 8000 }
-    );
+  const location = await Location.getCurrentPositionAsync({
+    accuracy: Location.Accuracy.Balanced,
   });
+  return location.coords;
 }
 
 export default function AirQualityCard() {
+  const ui = useInterfaceLanguage();
   const [data, setData] = useState<Air | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -89,7 +76,7 @@ export default function AirQualityCard() {
     <View style={styles.card}>
       <View style={styles.row}>
         <SymbolView name={{ ios: 'shield.checkered', android: 'verified_user', web: 'verified_user' }} size={22} tintColor={palette.accent} />
-        <Text style={styles.title}>Качество воздуха</Text>
+        <Text style={styles.title}>{ui.t("Качество воздуха")}</Text>
       </View>
 
       {data !== null ? (
@@ -117,7 +104,7 @@ export default function AirQualityCard() {
             </Text>
           ) : null}
         </>
-      ) : null}
+      ) : <Text style={styles.note}>{ui.t('Нет данных')}</Text>}
 
       <Text style={styles.note}>
         Оценка наружного воздуха для приблизительного местоположения.
@@ -126,11 +113,7 @@ export default function AirQualityCard() {
 
       <WellnessButton
         quiet
-        title={
-          busy
-            ? 'Загрузка…'
-            : 'Разрешить геолокацию и обновить'
-        }
+        title={busy ? ui.loading : error ? ui.retry : data ? ui.t('Обновить') : ui.t('Разрешить геолокацию и обновить')}
         disabled={busy}
         onPress={() => void load()}
       />

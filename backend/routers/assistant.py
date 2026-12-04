@@ -26,6 +26,7 @@ from backend.models import (
     User,
     utc_now,
 )
+from backend.routers.settings import read_preferences
 from backend.rate_limiter import check_rate_limit, get_client_ip
 from backend.security import get_current_user
 
@@ -61,7 +62,7 @@ ANSWERS = {
             "При высоком индексе сверяйся с рекомендациями местных служб."
         ),
         "help": (
-            "Я могу объяснить пульс, SpO₂, шаги и AQI. "
+            "Я могу объяснить пульс, шаги и AQI. "
             "Я не ставлю диагнозы и не назначаю лечение. "
             "При внезапных тяжёлых симптомах обратись "
             "в местную экстренную службу."
@@ -90,7 +91,7 @@ ANSWERS = {
             "ұсынған нұсқауларды тексер."
         ),
         "help": (
-            "Пульс, SpO₂, қадамдар және AQI туралы түсіндіре аламын. "
+            "Пульс, қадамдар және AQI туралы түсіндіре аламын. "
             "Диагноз қоймаймын және ем тағайындамаймын. "
             "Кенет ауыр белгілер пайда болса, "
             "жергілікті жедел қызметке хабарлас."
@@ -118,7 +119,7 @@ ANSWERS = {
             "Check local public health guidance when readings are high."
         ),
         "help": (
-            "I can explain heart rate, SpO₂, steps, and AQI. "
+            "I can explain heart rate, steps, and AQI. "
             "I can't diagnose or prescribe treatment. "
             "If you have sudden severe symptoms, "
             "contact your local emergency service."
@@ -180,6 +181,8 @@ class AskRequest(BaseModel):
     )
     language: Language = "ru"
     cloud_consent: bool = False
+    generate: bool = False
+    after_id: int | None = Field(default=None, ge=1)
 
 
 class ChatMessage(BaseModel):
@@ -435,7 +438,10 @@ def capabilities(
 
     return {
         "private_text": isinstance(provider, LocalOllama),
-        "cloud_text": isinstance(provider, (GeminiText, GeminiWithFallback)),
+        "cloud_text": isinstance(
+            provider,
+            (GeminiText, GeminiWithFallback),
+        ),
         "gemini_demo": demo_enabled(),
     }
 
@@ -665,7 +671,7 @@ async def reply_to_chat(
     context = [
         {
             "role": item.role,
-            "content": item.text[:600],
+            "content": item.text[:1200],
         }
         for item in reversed(recent)
     ]
@@ -675,6 +681,9 @@ async def reply_to_chat(
         "content": data.text,
     })
 
+    if "after_id" in data.model_fields_set and data.after_id != last_id:
+        raise HTTPException(409, "История чата изменилась. Обнови её перед отправкой.")
+    language = data.language if "language" in data.model_fields_set else read_preferences(db, owner).language
     db.rollback()
 
     provider = private_provider()
@@ -686,13 +695,11 @@ async def reply_to_chat(
 
     if cloud and not data.cloud_consent:
         raise HTTPException(
-            403,
-            (
-                "Для облачного AI необходимо согласие "
-                "на передачу текста и последних сообщений "
-                "чата в Google."
-            ),
+            status_code=403,
+            detail="Для использования Gemini разрешите отправку сообщений Google.",
         )
+    if provider is None and data.generate:
+        raise HTTPException(503, "AI-модель недоступна. История и черновик сохранены в приложении.")
 
     if provider:
         try:
@@ -703,7 +710,7 @@ async def reply_to_chat(
                 pending = asyncio.create_task(
                     provider.answer(
                         context,
-                        data.language,
+                        language,
                     )
                 )
 
@@ -744,7 +751,7 @@ async def reply_to_chat(
 
     else:
         topic, mode = classify(data.text)
-        text = ANSWERS[data.language][topic]
+        text = ANSWERS[language][topic]
 
     if await request.is_disconnected():
         raise HTTPException(

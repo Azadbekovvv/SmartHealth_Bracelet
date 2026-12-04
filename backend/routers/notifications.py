@@ -18,6 +18,14 @@ router = APIRouter(
     tags=["Уведомления"],
 )
 
+def visible_notifications(statement, exclude_spo2: bool):
+    if exclude_spo2:
+        return statement.where(
+            ~Notification.message.ilike("spo₂:%"),
+            ~Notification.message.ilike("spo2:%"),
+        )
+    return statement
+
 
 class PushTokenRequest(BaseModel):
     token: str = Field(pattern=r"^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{10,120}\]$", repr=False)
@@ -58,6 +66,7 @@ def get_notifications(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    exclude_spo2: bool = False,
 ):
     statement = (
         select(Notification)
@@ -70,14 +79,15 @@ def get_notifications(
         .limit(limit)
     )
 
-    return db.scalars(statement).all()
+    return db.scalars(visible_notifications(statement, exclude_spo2)).all()
 
 
 @router.get("/unread-count")
-def unread_count(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return {"count": db.scalar(select(func.count()).select_from(Notification).where(
+def unread_count(db: Session = Depends(get_db), user: User = Depends(get_current_user), exclude_spo2: bool = False):
+    statement = select(func.count()).select_from(Notification).where(
         Notification.user_id == user.id, Notification.is_read.is_(False),
-    ))}
+    )
+    return {"count": db.scalar(visible_notifications(statement, exclude_spo2))}
 
 @router.patch(
     "/{notification_id}/read",

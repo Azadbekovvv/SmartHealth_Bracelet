@@ -28,8 +28,6 @@ function metricName(metric: string) {
     switch (metric) {
         case 'heart_rate':
             return 'Пульс'
-        case 'spo2':
-            return 'SpO₂'
         case 'battery_level':
             return 'Заряд батареи'
         default:
@@ -173,7 +171,7 @@ export default function AlertRulesPanel({ braceletId, token }: Props) {
             ((min !== null && min > 100) ||
                 (max !== null && max > 100))
         ) {
-            setError('Для SpO₂ и батареи границы должны быть от 0 до 100%.')
+            setError('Для батареи границы должны быть от 0 до 100%.')
             return
         }
 
@@ -339,7 +337,6 @@ export default function AlertRulesPanel({ braceletId, token }: Props) {
                     >
                         <option value="battery_level">Заряд батареи, %</option>
                         <option value="heart_rate">Пульс, уд/мин</option>
-                        <option value="spo2">SpO₂, %</option>
                     </select>
 
                     <label htmlFor={`${inputPrefix}-min`}>
@@ -413,13 +410,13 @@ export default function AlertRulesPanel({ braceletId, token }: Props) {
 
             {success && <p role="status">{success}</p>}
 
-            {!loading && !error && rules.length === 0 && (
+            {!loading && !error && rules.every((rule) => rule.metric === "spo2") && (
                 <p>Для этого браслета правила пока не созданы.</p>
             )}
 
             {!loading && (
                 <ul className="alert-rule-list">
-                    {rules.map((rule) => (
+                    {rules.filter((rule) => rule.metric !== "spo2").map((rule) => (
                         <li className="alert-rule-card" key={rule.id}>
                             <h4>{metricName(rule.metric)}</h4>
 

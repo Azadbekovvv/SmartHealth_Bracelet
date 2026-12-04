@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from '../interface-language';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
@@ -15,11 +16,12 @@ export function AuthBrand() {
 type Visibility = { visible: boolean; toggle: () => void };
 
 export function PasswordField({ visibility, style, ...props }: TextInputProps & { visibility?: Visibility }) {
+  const ui = useInterfaceLanguage();
   const [localVisible, setLocalVisible] = useState(false);
   const visible = visibility?.visible ?? localVisible;
   return <View style={styles.field}>
     <TextInput {...props} style={[style, styles.input]} secureTextEntry={!visible} />
-    <MotionPressable accessibilityRole="button" accessibilityLabel={visible ? 'Скрыть пароль' : 'Показать пароль'}
+    <MotionPressable accessibilityRole="button" accessibilityLabel={visible ? ui.hidePassword : ui.showPassword}
       accessibilityState={{ selected: visible, disabled: props.editable === false }}
       disabled={props.editable === false}
       onPress={visibility?.toggle ?? (() => setLocalVisible((value) => !value))} style={styles.toggle}>

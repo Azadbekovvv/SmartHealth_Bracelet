@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from '../interface-language';
 import { AuthBrand, PasswordField } from '../components/auth-fields';
 import { MotionPressable, Reveal } from '../components/smarthealth-motion';
 import { ScreenBackdrop } from '../components/screen-backdrop';
@@ -28,6 +29,7 @@ type Profile = {
 };
 
 export default function LoginScreen() {
+    const ui = useInterfaceLanguage();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -169,18 +171,14 @@ export default function LoginScreen() {
                                         setError('');
                                     }}
                                 >
-                                    <Text style={styles.buttonText}>
-                                        Вернуться ко входу
-                                    </Text>
+                                    <Text style={styles.buttonText}>{ui.t("Вернуться ко входу")}</Text>
                                 </MotionPressable>
                             </>
                         ) : (
                             <>
-                                <Text style={styles.title}>С возвращением</Text>
+                                <Text style={styles.title}>{ui.welcome}</Text>
 
-                                <Text style={styles.description}>
-                                    Войди в свой аккаунт SmartHealth.
-                                </Text>
+                                <Text style={styles.description}>{ui.t("Войди в свой аккаунт SmartHealth.")}</Text>
 
                                 <Text style={styles.label}>Email</Text>
 
@@ -199,12 +197,12 @@ export default function LoginScreen() {
                                     editable={!loading}
                                 />
 
-                                <Text style={styles.label}>Пароль</Text>
+                                <Text style={styles.label}>{ui.password}</Text>
 
                                 <PasswordField
-                                    accessibilityLabel="Пароль"
+                                    accessibilityLabel={ui.password}
                                     style={styles.input}
-                                    placeholder="Твой пароль"
+                                    placeholder={ui.t("Твой пароль")}
                                     placeholderTextColor={palette.muted}
                                     visibility={{ visible: showPassword, toggle: () => setShowPassword((value) => !value) }}
                                     autoCapitalize="none"
@@ -231,9 +229,7 @@ export default function LoginScreen() {
                                 <Link
                                     href="/forgot-password"
                                     style={styles.forgotLink}
-                                >
-                                    Забыли пароль?
-                                </Link>
+                                >{ui.t("Забыли пароль?")}</Link>
 
                                 {error ? (
                                     <Text
@@ -256,7 +252,7 @@ export default function LoginScreen() {
                                     {loading ? (
                                         <ActivityIndicator color="#FFFFFF" />
                                     ) : (
-                                        <Text style={styles.buttonText}>Войти</Text>
+                                        <Text style={styles.buttonText}>{ui.signIn}</Text>
                                     )}
                                 </MotionPressable>
 
@@ -267,9 +263,7 @@ export default function LoginScreen() {
                                     </Text>
                                 ) : null}
 
-                                <Link href="/register" style={styles.registerLink}>
-                                    Нет аккаунта? Зарегистрироваться
-                                </Link>
+                                <Link href="/register" style={styles.registerLink}>{ui.t("Нет аккаунта? Зарегистрироваться")}</Link>
                             </>
                         )}
                     </Reveal>

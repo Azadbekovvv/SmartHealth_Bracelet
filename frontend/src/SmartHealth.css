@@ -124,13 +124,10 @@
 .sh-metric strong { font-variant-numeric: tabular-nums; font-size: clamp(1.75rem, 6vw, 2.8rem); line-height: 1.08; }
 .sh-metric.heart_rate { background: linear-gradient(155deg, #4a3039, #27232a); border-color: #66404a; }
 .sh-metric.heart_rate svg { color: var(--sh-danger); animation: sh-glow 2s ease-in-out infinite; }
-.sh-metric.spo2 { background: linear-gradient(155deg, #28415e, #1b263a); border-color: #364c67; }
-.sh-metric.spo2 svg { color: #76b9ff; }
 .sh-summary { color: var(--sh-muted); margin: 0; }
 .sh-icon-heading { display: flex; align-items: center; gap: 8px; }
 .sh-icon-heading svg { color: var(--sh-dark); flex-shrink: 0; }
 .sh-chart { display: flex; gap: 10px; --chart-line: var(--sh-danger); }
-.sh-chart[data-metric=spo2] { --chart-line: #76b9ff; }
 .sh-chart-scale { flex: 0 0 auto; display: grid; align-content: space-between; padding-bottom: 26px; }
 .sh-chart-points { min-width: 0; flex: 1; overflow: auto; min-height: 145px; }
 .sh-chart-plot { display: flex; position: relative; min-width: calc(var(--samples) * 48px); }
@@ -156,6 +153,7 @@
 .sh-ring div { display: grid; align-content: center; justify-items: center; text-align: center; height: 100%; width: 100%; border-radius: 50%; background: var(--sh-bg); }
 .sh-ring strong, .sh-timer { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .sh-avatar { width: 56px; height: 56px; background: var(--sh-mint); font-weight: 800; font-size: 1.5rem; color: var(--sh-dark); }
+img.sh-avatar { object-fit: cover; }
 .sh-ai { text-align: center; justify-items: center; }
 .sh-ai .wellness-tabs { justify-content: center; }
 .sh-orb { width: 145px; height: 145px; background: url("../../mobile/assets/images/ai-orb.png") center / contain no-repeat; color: white; animation: sh-glow 3.4s ease-in-out infinite; }
@@ -193,8 +191,19 @@
 .sh-status-grid div { display: grid; gap: 4px; justify-items: center; text-align: center; padding: 8px 4px; border-radius: 10px; background: var(--sh-mint); }
 .sh-status-grid small { color: var(--sh-muted); overflow-wrap: anywhere; }
 .sh-zone-map .leaflet-tile-pane { filter: grayscale(0.65) invert(0.88) hue-rotate(155deg) brightness(0.75); }
-.assistant-history p { max-width: 94%; justify-self: start; background: var(--sh-raised); animation: sh-rise 250ms ease-out both; }
-.assistant-history p[data-role=user] { justify-self: end; background: var(--sh-mint); }
+.assistant-history article { max-width: 94%; min-width: 0; justify-self: start; padding: 12px; border-radius: 10px;
+  background: var(--sh-raised); overflow-wrap: anywhere; animation: sh-rise 250ms ease-out both; }
+.assistant-history article[data-role=user] { justify-self: end; background: var(--sh-mint); }
+.sh-ai-paragraph { white-space: pre-wrap; margin-top: 6px; }
+.assistant-history pre { overflow: auto; margin: 8px 0 0; border-radius: 6px; background: var(--sh-bg); padding: 8px; }
+.assistant-history { grid-template-columns: minmax(0, 1fr); max-height: min(22rem, 45dvh); }
+.sh-app .wellness-tabs > button { max-width: 100%; overflow-wrap: anywhere; }
+.sh-app[data-theme=contrast] .wellness-card { border-color: var(--sh-border); }
+.sh-app[data-theme=contrast] :is(.secondary-button, .wellness-card input, .wellness-card select, .wellness-card textarea):focus-visible {
+  outline: 3px solid var(--sh-dark);
+  outline-offset: 2px;
+}
+.sh-ai .sh-orb { filter: grayscale(1); }
 .sh-ai-wait { display: flex; gap: 8px; align-items: center; }
 .sh-ai-wait svg { animation: sh-glow 950ms ease-in-out infinite; color: #bb83ff; }
 .sh-activity-bars span[data-empty=true] { background: var(--sh-track); }

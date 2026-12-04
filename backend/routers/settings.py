@@ -44,6 +44,10 @@ class AccountResponse(AccountSettings):
     google_linked: bool
 
 
+class LanguagePreference(BaseModel):
+    language: Literal["ru", "kk", "en"]
+
+
 class ChangePassword(BaseModel):
     current_password: str = Field(min_length=1, max_length=128, repr=False)
     new_password: str = Field(min_length=8, max_length=128, repr=False)
@@ -80,6 +84,19 @@ def save_account(data: AccountSettings, user: User = Depends(get_current_user), 
         existing.settings = data.preferences.model_dump()
     db.commit()
     return account_response(db, user)
+
+
+@router.patch("/language", response_model=LanguagePreference)
+def save_language(data: LanguagePreference, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    check_rate_limit("settings_language", str(user.id), limit=30, window_seconds=60)
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    record = db.get(UserPreferences, user.id)
+    if record is None:
+        db.add(UserPreferences(user_id=user.id, settings=Preferences(language=data.language).model_dump()))
+    else:
+        record.settings = {**record.settings, "language": data.language}
+    db.commit()
+    return data
 
 
 @router.post("/password", response_model=MessageResponse)

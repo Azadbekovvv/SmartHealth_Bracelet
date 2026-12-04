@@ -1,4 +1,6 @@
+import { interfaceLanguage, useLanguageCode } from '../../interface-language';
 import { ScreenBackdrop } from '../../components/screen-backdrop';
+import { delivered, messageBlocks } from '../../../../shared/assistant-presentation';
 import { palette } from '../../smarthealth-theme';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
@@ -22,7 +24,7 @@ import {
   supportsLocalDictation,
 } from '../../../../shared/on-device-speech';
 import { mainScreenStyles } from '../../components/main-screen-styles';
-import { GlowPulse, Reveal } from '../../components/smarthealth-motion';
+import { GlowPulse, Reveal, useSmartHealthReducedMotion } from '../../components/smarthealth-motion';
 import {
   WellnessButton,
   WellnessInput,
@@ -62,17 +64,12 @@ const languages = [
 
 const copy = {
   ru: {
-    greeting: 'Привет! Что хочешь узнать?',
+    greeting: 'Персональный AI-ассистент',
     description: 'Задавай любые вопросы. История сохраняется в аккаунте.',
-    questions: [
-      'Объясни Python простыми словами',
-      'Помоги составить план учёбы',
-      'Что такое искусственный интеллект?',
-      'Как улучшить концентрацию?',
-    ],
     input: 'Напиши вопрос',
     send: 'Отправить',
     sending: 'Отправляем…',
+    retry: 'Повторить отправку',
     loading: 'Загружаем историю…',
     you: 'Ты',
     reference: 'Справочный режим',
@@ -105,20 +102,15 @@ const copy = {
     demoStudy: 'Учёба',
     demoFocus: 'Фокус',
     demoCode: 'Программирование',
-    aiUnavailable: 'Облачный AI пока не настроен. Доступен справочный режим.',
+    aiUnavailable: 'Локальная модель сейчас недоступна. История чатов доступна.',
   },
   kk: {
-    greeting: 'Сәлем! Не білгің келеді?',
+    greeting: 'Жеке AI көмекшісі',
     description: 'Кез келген сұрақ қой. Чат тарихы аккаунтта сақталады.',
-    questions: [
-      'Python тілін қарапайым түсіндір',
-      'Оқу жоспарын құруға көмектес',
-      'Жасанды интеллект деген не?',
-      'Зейінді қалай жақсартуға болады?',
-    ],
     input: 'Сұрағыңды жаз',
     send: 'Жіберу',
     sending: 'Жіберіліп жатыр…',
+    retry: 'Қайта жіберу',
     loading: 'Тарих жүктеліп жатыр…',
     you: 'Сен',
     reference: 'Анықтамалық режим',
@@ -151,20 +143,15 @@ const copy = {
     demoStudy: 'Оқу',
     demoFocus: 'Зейін',
     demoCode: 'Бағдарламалау',
-    aiUnavailable: 'Бұлттық AI бапталмаған. Анықтамалық режим қолжетімді.',
+    aiUnavailable: 'Жергілікті модель қолжетімсіз. Чат тарихын көруге болады.',
   },
   en: {
-    greeting: 'Hi! What would you like to know?',
+    greeting: 'Personal AI assistant',
     description: 'Ask any question. Chat history is saved to your account.',
-    questions: [
-      'Explain Python simply',
-      'Help me create a study plan',
-      'What is artificial intelligence?',
-      'How can I improve focus?',
-    ],
     input: 'Write a question',
     send: 'Send',
     sending: 'Sending…',
+    retry: 'Retry message',
     loading: 'Loading history…',
     you: 'You',
     reference: 'Reference mode',
@@ -197,13 +184,17 @@ const copy = {
     demoStudy: 'Study',
     demoFocus: 'Focus',
     demoCode: 'Programming',
-    aiUnavailable: 'Cloud AI is not configured. Reference mode is available.',
+    aiUnavailable: 'The local model is unavailable. Chat history remains accessible.',
   },
 };
 
 export default function AssistantScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [language, setLanguage] = useState<Language>('ru');
+  const savedLanguage = useLanguageCode();
+  const [choice, setChoice] = useState<{ base: Language; language: Language }>();
+  const language = choice?.base === savedLanguage ? choice.language : savedLanguage;
+  const [savingLanguage, setSavingLanguage] = useState(false);
+  const [languageError, setLanguageError] = useState(false);
   const [draft, setDraft] = useState('');
   const [mode, setMode] = useState('');
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -225,17 +216,37 @@ export default function AssistantScreen() {
   const [demoBusy, setDemoBusy] = useState(false);
   const [listening, setListening] = useState(false);
 
-  const languageChosen = useRef(false);
   const requestInFlight = useRef<AbortController | null>(null);
   const microphone = useRef<AbortController | null>(null);
   const conversation = useRef<ComponentRef<typeof ScrollView>>(null);
   const scrollToReply = useRef(false);
 
   const text = copy[language];
+  const reduceMotion = useSmartHealthReducedMotion();
 
   const path = thread
     ? `/assistant/chats/${thread}/messages`
     : '/assistant/messages';
+
+  async function chooseLanguage(next: Language) {
+    if (savingLanguage) return;
+    if (next === savedLanguage) {
+      setChoice(undefined);
+      setLanguageError(false);
+      return;
+    }
+    setChoice({ base: savedLanguage, language: next });
+    setSavingLanguage(true);
+    setLanguageError(false);
+    try {
+      const { language } = await wellnessApi<{ language: Language }>('/settings/language', 'PATCH', { language: next });
+      interfaceLanguage.set(language);
+    } catch {
+      setLanguageError(true);
+    } finally {
+      setSavingLanguage(false);
+    }
+  }
 
   useFocusEffect(
     useCallback(
@@ -249,11 +260,12 @@ export default function AssistantScreen() {
   useEffect(() => {
     let active = true;
 
-    setLoadingHistory(true);
-
     void wellnessApi<Message[]>(path)
       .then((history) => {
-        if (active) setMessages(history);
+        if (active) {
+          if (history.length) scrollToReply.current = true;
+          setMessages(history);
+        }
       })
       .catch((reason: unknown) => {
         if (active) setError(messageOf(reason));
@@ -270,20 +282,6 @@ export default function AssistantScreen() {
   useEffect(() => {
     let active = true;
 
-    void wellnessApi<{
-      preferences: { language: Language };
-    }>('/settings')
-      .then((account) => {
-        if (
-          active &&
-          !languageChosen.current &&
-          account.preferences.language in copy
-        ) {
-          setLanguage(account.preferences.language);
-        }
-      })
-      .catch(() => { });
-
     void wellnessApi<Chat[]>('/assistant/chats')
       .then((rows) => {
         if (active) setThreads(rows);
@@ -296,7 +294,7 @@ export default function AssistantScreen() {
       .then((result) => {
         if (!active) return;
         setPrivateText(result.private_text);
-        setCloudText(result.cloud_text);
+        setCloudText(result.cloud_text === true);
         setDemoEnabled(result.gemini_demo);
       })
       .catch(() => { });
@@ -385,19 +383,28 @@ export default function AssistantScreen() {
       return;
     }
 
-    if (cloudText && !cloudConsent) {
-      setError(text.consentRequired);
-      return;
-    }
 
     const request = new AbortController();
     requestInFlight.current = request;
     setSending(true);
     setError('');
 
+    let chatId = thread;
+    const anchor = thread ? messages.at(-1)?.id ?? null : null;
     try {
-      let chatId = thread;
+      const available = await wellnessApi<Capabilities>('/assistant/capabilities', 'GET', undefined, request.signal);
+      if (request.signal.aborted) return;
+      setPrivateText(available.private_text);
+      setCloudText(available.cloud_text === true);
+      if (!available.private_text && !available.cloud_text) {
+  setError(text.aiUnavailable);
+  return;
+}
 
+if (available.cloud_text && !cloudConsent) {
+  setError(text.consentRequired);
+  return;
+}
       // The legacy chat is read-only for new AI messages.
       // Create a real chat automatically on first send.
       if (!chatId) {
@@ -420,7 +427,9 @@ export default function AssistantScreen() {
         {
           text: question,
           language,
-          cloud_consent: cloudText && cloudConsent,
+          generate: true,
+          cloud_consent: available.cloud_text && cloudConsent,
+          after_id: anchor,
         },
         request.signal,
       );
@@ -428,6 +437,7 @@ export default function AssistantScreen() {
       if (request.signal.aborted) return;
 
       if (thread !== chatId) {
+        setLoadingHistory(true);
         setThread(chatId);
       }
 
@@ -441,11 +451,26 @@ export default function AssistantScreen() {
 
       console.log('SMARTHEALTH AI MODE:', response.mode);
       setMode(response.mode);
-      setDraft('');
+      setDraft((value) => value === draft ? '' : value);
     } catch (reason) {
-      if (!request.signal.aborted) {
-        setError(messageOf(reason));
+      if (request.signal.aborted) return;
+      if (chatId) {
+        const rows = await wellnessApi<Message[]>(`/assistant/chats/${chatId}/messages`, 'GET', undefined, request.signal)
+          .catch(() => undefined);
+        if (request.signal.aborted) return;
+        if (thread !== chatId) {
+          setLoadingHistory(true);
+          setThread(chatId);
+        }
+        if (rows) {
+          setMessages(rows);
+          if (delivered(rows, anchor, question)) {
+            setDraft((value) => value === draft ? '' : value);
+            return;
+          }
+        }
       }
+      setError(messageOf(reason));
     } finally {
       if (requestInFlight.current === request) {
         requestInFlight.current = null;
@@ -527,17 +552,15 @@ export default function AssistantScreen() {
   }
 
   const modeDescription =
-    mode === 'cloud_text'
-      ? text.cloud
-      : mode === 'local_text'
-        ? text.local
-        : mode === 'local_model'
-          ? text.reference
-          : cloudText
-            ? text.cloud
-            : privateText
-              ? text.local
-              : text.reference;
+  mode === 'cloud_text'
+    ? text.cloud
+    : mode === 'local_text'
+      ? text.local
+      : cloudText
+        ? text.cloud
+        : privateText
+          ? text.local
+          : text.aiUnavailable;
 
   return (
     <SafeAreaView
@@ -551,16 +574,18 @@ export default function AssistantScreen() {
       >
         <ScrollView
           ref={conversation}
+          style={chatStyles.history}
           contentContainerStyle={styles.shell}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           onContentSizeChange={() => {
             if (!scrollToReply.current) return;
             scrollToReply.current = false;
-            conversation.current?.scrollToEnd({ animated: true });
+            conversation.current?.scrollToEnd({ animated: !reduceMotion });
           }}
         >
           <Text accessibilityRole="header" style={styles.heading}>
-            AI Assistant
+            SmartHealth AI
           </Text>
 
           <GlowPulse style={chatStyles.avatar}>
@@ -574,13 +599,14 @@ export default function AssistantScreen() {
                 key={id}
                 quiet={language !== id}
                 title={label}
-                onPress={() => {
-                  languageChosen.current = true;
-                  setLanguage(id);
-                }}
+                disabled={savingLanguage}
+                onPress={() => void chooseLanguage(id)}
               />
             ))}
           </View>
+          {languageError && <Text style={styles.note} accessibilityLiveRegion="polite">
+            {interfaceLanguage.text().t('Язык применён в чате. Сохранить настройку не удалось.')}
+          </Text>}
 
           <WellnessButton
             quiet
@@ -665,16 +691,6 @@ export default function AssistantScreen() {
             <Text style={styles.title}>{text.greeting}</Text>
             <Text style={styles.note}>{text.description}</Text>
 
-            <View style={styles.row}>
-              {text.questions.map((question) => (
-                <WellnessButton
-                  key={question}
-                  quiet
-                  title={question}
-                  onPress={() => setDraft(question)}
-                />
-              ))}
-            </View>
           </View>
 
           <Text
@@ -685,31 +701,26 @@ export default function AssistantScreen() {
           </Text>
 
           {cloudText ? (
-            <View style={styles.card}>
-              <Text style={styles.title}>
-                {text.consentTitle}
-              </Text>
+  <View style={styles.card}>
+    <Text style={styles.title}>
+      {text.consentTitle}
+    </Text>
 
-              <Text style={styles.note}>
-                {text.consentDescription}
-              </Text>
+    <Text style={styles.note}>
+      {text.consentDescription}
+    </Text>
 
-              <WellnessButton
-                quiet={!cloudConsent}
-                title={
-                  cloudConsent
-                    ? text.consentOn
-                    : text.consentOff
-                }
-                onPress={() => {
-                  setCloudConsent((value) => !value);
-                  setError('');
-                }}
-              />
-            </View>
-          ) : null}
-
-          {!cloudText && !privateText ? (
+    <WellnessButton
+      title={
+        cloudConsent
+          ? text.consentOn
+          : text.consentOff
+      }
+      onPress={() => setCloudConsent(!cloudConsent)}
+    />
+  </View>
+) : null}
+          {!privateText && !cloudText ? (
             <Text style={styles.note}>
               {text.aiUnavailable}
             </Text>
@@ -796,9 +807,12 @@ export default function AssistantScreen() {
                   : 'SmartHealth'}
               </Text>
 
-              <Text style={styles.text}>
-                {message.text}
-              </Text>
+              {messageBlocks(message.text).map((block, index) => block.code
+                ? <ScrollView key={index} horizontal nestedScrollEnabled keyboardShouldPersistTaps="handled"
+                    style={chatStyles.codeFrame}>
+                    <Text style={[styles.text, chatStyles.code]}>{block.text}</Text>
+                  </ScrollView>
+                : <Text key={index} style={styles.text}>{block.text}</Text>)}
             </Reveal>
           ))}
           {sending && <View style={styles.row} accessibilityLiveRegion="polite">
@@ -829,7 +843,7 @@ export default function AssistantScreen() {
 
           <View style={styles.row}>
             <WellnessButton
-              title={sending ? text.sending : text.send}
+              title={sending ? text.sending : error && draft.trim() ? text.retry : text.send}
               disabled={loadingHistory || sending || !draft.trim()}
               onPress={() => void send()}
             />
@@ -864,6 +878,7 @@ export default function AssistantScreen() {
 }
 
 const chatStyles = StyleSheet.create({
+  history: { flex: 1, minHeight: 0 },
   avatar: {
     alignSelf: 'center',
     width: 138,
@@ -871,7 +886,11 @@ const chatStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  codeFrame: { maxWidth: '100%', borderRadius: 6, backgroundColor: palette.background },
+  code: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), padding: 8 },
   message: {
+    minWidth: 0,
+    flexShrink: 1,
     maxWidth: '94%',
     alignSelf: 'flex-start',
   },
