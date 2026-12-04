@@ -1,3 +1,4 @@
+
 import os
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -171,6 +172,7 @@ def create_test_sos(
         alert_rule_id=None,
         message=message,
         is_read=False,
+        push_status="queued",
     )
     db.add(notification)
 
